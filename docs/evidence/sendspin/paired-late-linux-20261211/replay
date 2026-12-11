@@ -5,7 +5,7 @@ set -euo pipefail
 fixture=$(dirname "$(realpath "$0")")
 repo=$(git -C "$fixture" rev-parse --show-toplevel)
 base="$fixture/../paired-receivers-linux-20261211"
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} || ! -f ${EARPH_TEST_WORK_ROOT%/*}/.earph-test-lease-v1 ]]; then
+if ! "$repo/scripts/active_test_workspace.py"; then
     exec "$repo/scripts/test-workspace" -- "$fixture/replay" "$@"
 fi
 stage=$(mktemp -d "$EARPH_TEST_WORK_ROOT/paired-late.XXXXXXXX")

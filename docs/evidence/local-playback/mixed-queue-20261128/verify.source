@@ -1,0 +1,199 @@
+#!/usr/bin/env ruby
+# ABOUTME: Runs one mixed queue through a blocked ALSA reopen and two mode refusals per fidelity policy.
+# ABOUTME: Compares each played track with the samples captured from the standalone owner's private output.
+require 'digest'
+require 'json'
+require 'open3'
+require 'timeout'
+require 'tmpdir'
+
+def check(value, message)
+  raise message unless value
+  value
+end
+
+def sha(bytes)
+  Digest::SHA256.hexdigest(bytes)
+end
+
+def now
+  Process.clock_gettime(Process::CLOCK_MONOTONIC)
+end
+
+def wav(path, rate, channels, frames, seed)
+  pcm = (0...(channels * frames)).map { |n| ((n + seed) * 977 % 65535) - 32767 }.pack('s<*')
+  format = [1, channels, rate, rate * channels * 2, channels * 2, 16].pack('vvVVvv')
+  File.binwrite(path, 'RIFF' + [36 + pcm.bytesize].pack('V') + 'WAVEfmt ' + [16].pack('V') +
+                      format + 'data' + [pcm.bytesize].pack('V') + pcm)
+  pcm
+end
+
+def chunk(id, bytes)
+  id + [bytes.bytesize].pack('Q>') + bytes + ("\0" * (bytes.bytesize % 2))
+end
+
+def dff(path)
+  props = 'SND ' + chunk('FS  ', [2_822_400].pack('N')) +
+          chunk('CHNL', [2].pack('n') + 'SLFTSRGT') + chunk('CMPR', "DSD \x03raw")
+  File.binwrite(path, chunk('FRM8', 'DSD ' + chunk('FVER', [1,5,0,0].pack('C*')) +
+                        chunk('PROP', props) + chunk('DSD ', [18,52].pack('CC') * 4096)))
+end
+
+class Owner
+  def initialize(engine, runtime, env)
+    @engine, @runtime, @env, @sequence = engine, runtime, env, 0
+  end
+
+  def request(payload, basis = {}, expected: 'applied')
+    @sequence += 1
+    bytes = JSON.generate({schema_version: 1, request_id: "mixed-#{@sequence}",
+                           zone_id: 'main', payload: payload}.merge(basis))
+    stdout, stderr, = Open3.capture3(@env, @engine, 'request', '--runtime', @runtime, stdin_data: bytes)
+    check(!stdout.empty?, stderr)
+    reply = JSON.parse(stdout).fetch('receipt')
+    check(Array(expected).include?(reply['status']), "#{payload[:method]}: #{reply}")
+    reply
+  end
+
+  def read(method, **params)
+    request(params.merge(method: method)).fetch('result').fetch('value')
+  end
+
+  def state
+    read('state.get')
+  end
+
+  def change(method, session: nil, expected: 'applied', **params)
+    basis = state
+    request(params.merge(method: method), {owner_id: basis['owner_id'], session_id: session || basis['session_id'],
+                expected_revision: basis['revision']}, expected: expected)
+  end
+
+  def wait(label)
+    limit = now + 12
+    loop do
+      s = state
+      return s if yield(s)
+      raise "#{label} timed out: #{s.slice('transport', 'muted', 'error')}" if now > limit
+      sleep 0.005
+    end
+  end
+end
+
+def verify_pcm(bytes, expected)
+  check(bytes == expected, "PCM mismatch: #{bytes.bytesize} captured, #{expected.bytesize} expected")
+  {bytes: bytes.bytesize, sha256: sha(bytes)}
+end
+
+def observe(engine, policy)
+  Dir.mktmpdir('earph-mixed-') do |dir|
+    names = %w[first.wav second.wav third.dff last.wav]
+    paths = names.map { |n| File.join(dir, n) }
+    first = wav(paths[0], 44_100, 2, 577, 0)
+    second = wav(paths[1], 48_000, 1, 48_031, 707)
+    dff(paths[2])
+    last = wav(paths[3], 48_000, 2, 1_031, 13)
+    capture = File.join(dir, 'out.raw')
+    first_copy = File.join(dir, 'first.raw')
+    conf = File.join(dir, 'alsa.conf')
+    endpoint = "mixed_#{sha(dir)[0,16]}"
+    File.write(conf, "pcm.null {type null}\npcm.#{endpoint} {type file slave.pcm null file #{capture.dump} format raw}\n")
+    env = {'HOME'=>dir, 'XDG_RUNTIME_DIR'=>dir, 'XDG_CONFIG_HOME'=>dir, 'XDG_DATA_HOME'=>dir, 'ALSA_CONFIG_PATH'=>conf}
+    runtime = File.join(dir, 'r')
+    context = {device_id: 'file', profile_id: 'fixed'}
+    owner = Owner.new(engine, runtime, env)
+    input, output, errors, child = Open3.popen3(env, engine, 'owner', '--runtime', runtime)
+    input.close
+    begin
+      check(JSON.parse(Timeout.timeout(5) { output.readline })['status'] == 'owner', 'owner startup')
+      owner.change('output.select', output: context.merge(backend:'alsa', route:'system', endpoint:endpoint,
+                    period_frames:64, buffer_frames:256, volume_mode:'fixed', fidelity:policy))
+      owner.change('volume.set', millidecibels:0, ramp_frames:0)
+      consent = -> { owner.change('output.consent', **context) }
+      arm = -> { owner.change('volume.arm_fixed', **context) }
+      unmute = -> { owner.change('mute.set', muted:false) }
+      queue = -> { owner.read('queue.get', offset:0, limit:8).fetch('entries') }
+      start = lambda do |id, takeover|
+        owner.change('sessions.start', source:'local_file', device_id:'file', seekable:true,
+                     session:id, takeover:takeover, expected:'accepted')
+      end
+      consent.call
+      arm.call
+      paths.take(3).each { |path| owner.change('queue.append', path:path) }
+      start.call('queue-pcm', false)
+      ready = owner.wait('first PCM') { |s| s['transport']=='buffering' && s['playback'] }
+      check(ready['muted'] && ready['active_entry_id']==queue.call[0]['id'], 'first open must match the muted entry')
+      initial_format = ready.dig('playback','backend','client_format')
+      check(initial_format.values_at('sample_rate_hz','channels','representation') == [44_100,2,'signed16'], 'wrong first client format')
+      File.rename(capture, first_copy)
+      File.mkfifo(capture, 0600)
+      unmute.call
+      closed = owner.wait('blocked second open') { |s| s['transport']=='reconfiguring' }
+      since = now
+      sleep 0.12
+      held = owner.state
+      check(held['transport']=='reconfiguring' && held['playback'].nil? &&
+            held['audible_position_frames'].nil? && held['epochs']==closed['epochs'], 'stale state during reopen')
+      blocked_ms = ((now - since) * 1000).round(3)
+      first_capture = verify_pcm(File.binread(first_copy), first)
+      reader = Thread.new { File.binread(capture) }
+      live = owner.wait('second PCM') { |s| s.dig('playback','format','channels')=='mono' }
+      check(live.dig('playback','backend','client_format').values_at('sample_rate_hz','channels','representation') == [48_000,1,'signed16'], 'wrong reopened client format')
+      first_failure = owner.wait('PCM to DSD') { |s| s['transport']=='failed' }
+      check(first_failure.values_at('muted','error','output_consented') == [true,'FORMAT_UNSUPPORTED',false], 'unsafe PCM to DSD failure')
+      second_capture = verify_pcm(Timeout.timeout(5) { reader.value }, second)
+      ids = queue.call.map { |e| e['id'] }
+      check(queue.call.last.dig('status','code')=='FORMAT_UNSUPPORTED', 'wrong failed DSD entry')
+      File.unlink(capture)
+      owner.change('queue.select', id:ids.fetch(2))
+      consent.call
+      arm.call
+      start.call('queue-dsd', true)
+      prepared = owner.wait('muted DSD') { |s| s['transport']=='buffering' && s['dsd_playback'] }
+      check(prepared['muted'] && prepared['dsd_playback'].values_at('output','source_position_bits','qualification') == [nil,0,'unverified'], 'DSD should be prepared and muted without output')
+      refused = owner.change('mute.set', muted:false, expected:'rejected')
+      check(refused.dig('error','code')=='SAFETY_POLICY_BLOCKED', 'unqualified DSD could unmute')
+      owner.change('queue.append', path:paths.last)
+      second_failure = owner.wait('DSD to PCM') { |s| s['transport']=='failed' }
+      check(second_failure.values_at('muted','error','output_consented') == [true,'FORMAT_UNSUPPORTED',false], 'unsafe DSD to PCM failure')
+      check(!File.exist?(capture), 'DSD refusal opened the output')
+      successor = queue.call.last
+      check(successor.dig('status','code')=='FORMAT_UNSUPPORTED', 'wrong failed PCM entry')
+      owner.change('queue.select', id:successor.fetch('id'))
+      consent.call
+      start.call('queue-recovery', true)
+      restarted = owner.wait('muted PCM restart') { |s| s['transport']=='buffering' && s['playback'] }
+      check(restarted['muted'] && restarted['active_entry_id']==successor['id'], 'wrong recovery target')
+      arm.call
+      unmute.call
+      done = owner.wait('final drain') { |s| s['transport']=='idle' || s['transport']=='failed' }
+      check(done['error'].nil? && done['muted'] && done.dig('playback','submitted_frames')==1031, 'recovery did not finish')
+      last_capture = verify_pcm(File.binread(capture), last)
+      cursor = {owner_id:done['owner_id'], after_sequence:0}
+      history = owner.read('events.get', cursor:cursor).fetch('report').fetch('events')
+      events = history.map { |e| e.slice('epochs','transport','muted','error') }.chunk_while { |a,b| a==b }.map(&:first)
+      check(events.count { |e| e['transport']=='reconfiguring' }==1, 'missing reconfiguration')
+      check(events.count { |e| e['transport']=='failed' }==2, 'missing refusal')
+      owner.change('owner.shutdown', expected:%w[applied accepted])
+      check(child.join(5) && child.value.success?, 'owner exit')
+      {policy:policy, fixture_sha256:names.zip(paths.map { |p| sha(File.binread(p)) }).to_h,
+       reopen_blocked_ms:blocked_ms, closed:held.slice('transport','muted','playback','audible_position_frames','epochs'),
+       initial:initial_format, reopened:live.dig('playback','backend','client_format'), recovered:done.dig('playback','backend','client_format'),
+       pcm_captures:[first_capture,second_capture,last_capture], prepared_dsd:prepared['dsd_playback'].slice('qualification','source_format','source_position_bits','output'),
+       unmute_refusal:refused.dig('error','code'), dsd_output_created:false,events:events}
+    ensure
+      if child.alive?
+        Process.kill('TERM', child.pid)
+        child.join(5)
+      end
+      output.close
+      errors.close
+    end
+  end
+end
+
+abort 'Usage: verify PATH_TO_UNINSTALLED_EARPH_ENGINE' unless ARGV.size==1
+File.umask(0077)
+engine = File.realpath(ARGV.first)
+puts JSON.pretty_generate({engine_sha256:Digest::SHA256.file(engine).hexdigest,
+                            runs:%w[strict_preservation compatible_conversion].map { |p| observe(engine,p) }})

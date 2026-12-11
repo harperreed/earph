@@ -7,7 +7,7 @@ require 'open3'
 require 'digest'
 require 'time'
 
-unless ENV['EARPH_TEST_WORK_ROOT']
+unless system(File.expand_path('../../../../scripts/active_test_workspace.py', __dir__))
   exec File.expand_path('../../../../scripts/test-workspace', __dir__), '--', RbConfig.ruby, __FILE__, *ARGV
 end
 
@@ -41,7 +41,6 @@ results = []
   Dir.mktmpdir('p', ENV.fetch('EARPH_TEST_SOCKET_ROOT')) do |runtime|
     env={'HOME'=>dir,'XDG_RUNTIME_DIR'=>runtime,'XDG_CONFIG_HOME'=>dir,'XDG_DATA_HOME'=>dir,'ALSA_CONFIG_PATH'=>config}
     socket = File.join(runtime,'owner')
-    pid = Process.spawn(env,engine,'owner','--runtime',socket,out:File.join(dir,'owner.log'),err:File.join(dir,'owner.err'),in:File::NULL)
     until_ready = lambda do |&test|
       until_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)+15
       loop do
@@ -50,7 +49,6 @@ results = []
         sleep 0.02
       end
     end
-    until_ready.call { File.exist?(File.join(socket,'endpoint.json')) }
     sequence = 0
     request = lambda do |payload,basis={},expect='applied'|
       sequence += 1
@@ -71,7 +69,10 @@ results = []
       s = state.call
       request.call(payload,{owner_id:s.fetch('owner_id'),session_id:session || s['session_id'],expected_revision:s.fetch('revision')},expect)
     end
+    shutdown_requested = false
     begin
+      pid = Process.spawn(env,engine,'owner','--runtime',socket,out:File.join(dir,'owner.log'),err:File.join(dir,'owner.err'),in:File::NULL)
+      until_ready.call { File.exist?(File.join(socket,'endpoint.json')) }
       output = {backend:'alsa',route:'system',endpoint:endpoint,device_id:'file',profile_id:'base',
         period_frames:64,buffer_frames:256,volume_mode:mode,fidelity:policy}
       change.call({method:'output.select',output:output})
@@ -142,9 +143,18 @@ results = []
         observed_client:available.dig('playback','backend','client_format'),observed_device:available.dig('playback','backend','device_format')}
       results << row
       puts JSON.generate(row)
-    ensure
       change.call({method:'owner.shutdown'})
-      Process.wait(pid)
+      shutdown_requested = true
+    ensure
+      if pid
+        begin
+          Process.kill('KILL',pid) unless shutdown_requested
+        rescue Errno::ESRCH
+          # An owner can exit before the failure cleanup sends its signal.
+        ensure
+          Process.wait(pid)
+        end
+      end
     end
   end
 end

@@ -16,7 +16,7 @@
   "assessed_revision": "9186d3b2a8bc600682598bb9fe24587cb990029d",
   "source_comparison": "The Engine and Core trees match at both revisions.",
   "engine_sha256": "ec0471d772f6e98c54199a28ef13dee45e1fdc65a6e20f3372be9a7ca98e1eb0",
-  "operator": "late-successor.rb",
+  "operator": "late-successor.rb.source",
   "operator_sha256": "54b3fb595a6ed551d73f567d071f69e83de690d4ca5998b57ff17c23a17e1224",
   "raw_stdout_sha256": "c8f18e1c19f0755e1990896d84bc31ce84d910dc371cfa45b1277be28681ede4",
   "reproduce": "ruby docs/evidence/local-playback/ac11-linux-20261126/late-successor.rb PATH_TO_UNINSTALLED_EARPH_ENGINE",

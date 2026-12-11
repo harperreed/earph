@@ -6,7 +6,7 @@ require 'timeout'
 require 'json'
 require 'digest'
 
-unless ENV['EARPH_TEST_WORK_ROOT']
+unless system(File.expand_path('../../../../scripts/active_test_workspace.py', __dir__))
   exec File.expand_path('../../../../scripts/test-workspace', __dir__), '--', RbConfig.ruby, __FILE__, *ARGV
 end
 

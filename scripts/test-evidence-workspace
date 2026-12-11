@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+# ABOUTME: Check that failed evidence replays leave an inherited, released workspace untouched.
+# ABOUTME: Run on Linux with Ruby and bubblewrap using private files and failing owner inputs.
+import os
+import select
+import signal
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+sys.dont_write_bytecode = True
+from active_test_workspace import active_workspace
+from test_workspace import REPO, Run
+
+EVIDENCE = REPO / "docs/evidence"
+
+
+class EvidenceWorkspaceTest(unittest.TestCase):
+    def setUp(self):
+        fixture = tempfile.TemporaryDirectory()
+        self.addCleanup(fixture.cleanup)
+        self.root = Path(fixture.name)
+        self.abandoned = Run(REPO, self.root)
+        self.abandoned.create()
+        self.addCleanup(self.abandoned.remove)
+        self.abandoned.close_handles()
+        self.work = self.abandoned.path / "work"
+        self.fresh = self.root / "fresh"
+        self.fresh.mkdir()
+
+    def check_replay(self, command, status, diagnostic=None):
+        env = dict(os.environ, EARPH_TEST_WORK_ROOT=str(self.work), TMPDIR=str(self.work),
+                   EARPH_TEST_SOCKET_ROOT=str(self.abandoned.short), EARPH_TEST_TMP_BASE=str(self.fresh))
+        result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, status, result.stderr)
+        if diagnostic:
+            self.assertIn(diagnostic, result.stderr)
+        for directory in (self.work, self.abandoned.short, self.fresh):
+            self.assertEqual(list(directory.iterdir()), [], f"Replay left files in {directory}")
+
+    def test_paired_late_staging(self):
+        self.check_replay([EVIDENCE / "sendspin/paired-late-linux-20261211/replay"], 2, "usage: replay")
+
+    def test_listener_formats_namespace(self):
+        operator = self.root / "exit.py"
+        operator.write_text("raise SystemExit(19)\n")
+        self.check_replay(["bash", EVIDENCE / "release/listener-formats-20261126/run-queued-formats",
+                           "/bin/false", operator, self.root / "result"], 19)
+
+    def test_packaged_rollback_namespace(self):
+        archive = self.root / "wrong-archive"
+        archive.touch()
+        self.check_replay([EVIDENCE / "packaging/linux-pairing-preview-20261128/install-and-play",
+                           archive, archive, "/bin/false"], 1, "Wrong archive: previous")
+
+    def test_late_successor_socket(self):
+        self.check_replay(["ruby", EVIDENCE / "local-playback/ac11-linux-20261126/late-successor.rb",
+                           "/bin/false"], 1, "end of file reached")
+
+    def test_listener_policy_reaps_owner_on_interrupted_startup(self):
+        owner = self.root / "earph-engine"
+        owner.write_text("#!/bin/sh\necho $$\nexec sleep 30\n")
+        owner.chmod(0o700)
+        output = self.root / "result"
+        command = [EVIDENCE / "output/listener-format-policy-20261128/verify", self.root, output]
+        # A larger suite owns this live workspace. The replay must reap its own child.
+        with subprocess.Popen(command) as replay:
+            try:
+                log = output / "strict_preservation/owner.log"
+                deadline = time.monotonic() + 5
+                while not log.exists() or not log.read_text().strip():
+                    self.assertIsNone(replay.poll())
+                    self.assertLess(time.monotonic(), deadline, "Owner did not start")
+                    time.sleep(.02)
+                child = os.pidfd_open(int(log.read_text()))
+                try:
+                    replay.terminate()
+                    self.assertNotEqual(replay.wait(timeout=5), 0)
+                    exited = select.poll()
+                    exited.register(child, select.POLLIN)
+                    self.assertTrue(exited.poll(1000), "Interrupted replay left its owner running")
+                finally:
+                    try:
+                        signal.pidfd_send_signal(child, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    os.close(child)
+            finally:
+                if replay.poll() is None:
+                    replay.kill()
+
+    def test_mixed_queue_socket(self):
+        self.check_replay([EVIDENCE / "local-playback/mixed-queue-20261128/verify",
+                           "/bin/false"], 1, "end of file reached")
+
+
+if __name__ == "__main__":
+    if not active_workspace():
+        launcher = REPO / "scripts/test-workspace"
+        os.execv(launcher, [str(launcher), "--", sys.executable, "-B", *sys.argv])
+    unittest.main()

@@ -25,7 +25,7 @@
   "container_image_id": "sha256:84c7fae6b256dcc56a350790e2a9715eefc7dad662a9d8e8a472363aa71ef18d",
   "source_files": {
     "docs/evidence/sendspin/paired-late-linux-20261211/scenario.py": "caff7279ca1817b544407d2c4939be5052bfe552fcd46b224fbca789860da67b",
-    "docs/evidence/sendspin/paired-late-linux-20261211/replay": "aa332f2e5bae249ca550e401e4257075c3a68a3904c81f17e97fa8238a547b9b",
+    "docs/evidence/sendspin/paired-late-linux-20261211/replay.source": "aa332f2e5bae249ca550e401e4257075c3a68a3904c81f17e97fa8238a547b9b",
     "docs/evidence/sendspin/paired-late-linux-20261211/verify.rb": "d8bfc9eff6ccb0dfcd33f130371f7e57e60f3f1d1f0d0412cb1762afe75fca7f",
     "docs/evidence/sendspin/paired-receivers-linux-20261211/probe.py": "a2c886f1a28789b87325cdfe5c62819824bab61062f506e38d861055928d5867",
     "docs/evidence/sendspin/paired-receivers-linux-20261211/replay": "a9dcae8a6fea5e5cf14f08284542d9627060ed33dddcfd6fd7c0434eb81744bc",
