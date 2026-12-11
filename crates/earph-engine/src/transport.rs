@@ -13,9 +13,22 @@ use std::{
 
 pub(crate) const MAX_BYTES: usize = 1_048_576;
 pub(crate) const DEADLINE: Duration = Duration::from_secs(1);
-const IO: EngineError = EngineError::new(
+const IO: EngineError = EngineError::new(ErrorCode::DeviceUnavailable, "local IPC I/O failed");
+const PEER_CLOSED: EngineError = EngineError::new(
     ErrorCode::DeviceUnavailable,
-    "local IPC disconnected or exceeded its deadline",
+    "local IPC peer closed the connection",
+);
+const CONNECT_TIMEOUT: EngineError = EngineError::new(
+    ErrorCode::DeviceUnavailable,
+    "local IPC connect deadline expired",
+);
+const READ_TIMEOUT: EngineError = EngineError::new(
+    ErrorCode::DeviceUnavailable,
+    "local IPC read deadline expired",
+);
+const WRITE_TIMEOUT: EngineError = EngineError::new(
+    ErrorCode::DeviceUnavailable,
+    "local IPC write deadline expired",
 );
 const BUDGET: EngineError = EngineError::new(
     ErrorCode::ResourceBudgetExceeded,
@@ -63,6 +76,7 @@ pub(crate) fn connect(
                 &socket,
                 PollFlags::OUT,
                 Instant::now() + DEADLINE,
+                CONNECT_TIMEOUT,
                 cancelled,
             )?;
             net::sockopt::socket_error(&socket)
@@ -80,11 +94,14 @@ fn wait_ready(
     fd: &impl AsFd,
     interest: PollFlags,
     deadline: Instant,
+    timeout_error: EngineError,
     cancelled: Option<&AtomicBool>,
 ) -> Result<(), EngineError> {
     loop {
         check_cancelled(cancelled)?;
-        let remaining = deadline.checked_duration_since(Instant::now()).ok_or(IO)?;
+        let remaining = deadline
+            .checked_duration_since(Instant::now())
+            .ok_or(timeout_error)?;
         let span = if cancelled.is_some() {
             remaining.min(CANCEL_POLL_INTERVAL)
         } else {
@@ -121,6 +138,14 @@ pub(crate) fn read_frame_with_cancel(
     read_exact(stream, &mut bytes, deadline, cancelled)?;
     Ok(bytes)
 }
+fn stream_error(error: std::io::Error) -> EngineError {
+    use std::io::ErrorKind::{BrokenPipe, ConnectionReset};
+    match error.kind() {
+        BrokenPipe | ConnectionReset => PEER_CLOSED,
+        _ => IO,
+    }
+}
+
 fn read_exact(
     stream: &mut UnixStream,
     bytes: &mut [u8],
@@ -131,16 +156,16 @@ fn read_exact(
     while offset < bytes.len() {
         check_cancelled(cancelled)?;
         if Instant::now() >= deadline {
-            return Err(IO);
+            return Err(READ_TIMEOUT);
         }
         match stream.read(&mut bytes[offset..]) {
-            Ok(0) => return Err(IO),
+            Ok(0) => return Err(PEER_CLOSED),
             Ok(count) => offset += count,
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                wait_ready(stream, PollFlags::IN, deadline, cancelled)?
+                wait_ready(stream, PollFlags::IN, deadline, READ_TIMEOUT, cancelled)?
             }
-            Err(_) => return Err(IO),
+            Err(error) => return Err(stream_error(error)),
         }
     }
     Ok(())
@@ -165,16 +190,16 @@ pub(crate) fn write_frame_with_cancel(
         while offset < part.len() {
             check_cancelled(cancelled)?;
             if Instant::now() >= deadline {
-                return Err(IO);
+                return Err(WRITE_TIMEOUT);
             }
             match stream.write(&part[offset..]) {
                 Ok(0) => return Err(IO),
                 Ok(count) => offset += count,
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    wait_ready(stream, PollFlags::OUT, deadline, cancelled)?
+                    wait_ready(stream, PollFlags::OUT, deadline, WRITE_TIMEOUT, cancelled)?
                 }
-                Err(_) => return Err(IO),
+                Err(error) => return Err(stream_error(error)),
             }
         }
     }
@@ -249,10 +274,23 @@ mod tests {
         let (mut sender, mut receiver) = UnixStream::pair().unwrap();
         sender.write_all(&[0, 0]).unwrap();
         sender.shutdown(std::net::Shutdown::Write).unwrap();
-        assert_eq!(
-            read_frame(&mut receiver).unwrap_err().code,
-            ErrorCode::DeviceUnavailable
-        );
+        let error = read_frame(&mut receiver).unwrap_err();
+        assert_eq!(error.code, ErrorCode::DeviceUnavailable);
+        assert_eq!(error.message, "local IPC peer closed the connection");
+    }
+
+    #[test]
+    fn frame_writer_distinguishes_a_closed_peer_from_a_stalled_peer() {
+        let (mut sender, peer) = UnixStream::pair().unwrap();
+        rustix::net::sockopt::set_socket_send_buffer_size(&sender, 4096).unwrap();
+        let error = write_frame(&mut sender, &vec![7; MAX_BYTES]).unwrap_err();
+        assert_eq!(error.code, ErrorCode::DeviceUnavailable);
+        assert_eq!(error.message, "local IPC write deadline expired");
+
+        drop(peer);
+        let error = write_frame(&mut sender, b"data").unwrap_err();
+        assert_eq!(error.code, ErrorCode::DeviceUnavailable);
+        assert_eq!(error.message, "local IPC peer closed the connection");
     }
 
     #[test]

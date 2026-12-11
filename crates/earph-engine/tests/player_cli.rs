@@ -647,10 +647,7 @@ fn status_preserves_the_deadline_when_a_bound_owner_does_not_reply() {
     let result = bench.run(&["status", "--json"]);
     assert_eq!(result.status.code(), Some(3));
     let error = text(&result.stderr);
-    assert!(
-        error.contains("local IPC disconnected or exceeded its deadline"),
-        "{error}"
-    );
+    assert!(error.contains("local IPC read deadline expired"), "{error}");
     assert!(error.contains("DEVICE_UNAVAILABLE"), "{error}");
 }
 
