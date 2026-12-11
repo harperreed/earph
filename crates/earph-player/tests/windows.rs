@@ -4,7 +4,7 @@ use earph_player::assets;
 use earph_player::cli::{AppearanceChoice, Material, Options};
 use earph_player::demo::{self, View};
 use earph_player::layout::Layout;
-use earph_player::model::{Artwork, Editor, Player};
+use earph_player::model::{Artwork, Editor, OutputDevice, Player};
 use earph_player::ui::PlayerView;
 use gpui::{Bounds, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext, point, px, size};
 
@@ -73,6 +73,29 @@ fn the_cluster_has_the_handoff_geometry(cx: &mut TestAppContext) {
         cx.debug_bounds("switch-eq").map(|bounds| bounds.size),
         Some(size(px(26.0), px(14.0)))
     );
+}
+
+#[gpui::test]
+fn an_output_notice_keeps_the_headphones_under_the_pointer(cx: &mut TestAppContext) {
+    let mut player = demo::view(View::Cluster, Artwork::Album);
+    player.engine_status = Some("Playing".into());
+    player.output_setup.can_edit = true;
+    player.output_setup.devices = ["Speakers", "Headphones"]
+        .map(|name| OutputDevice {
+            endpoint: name.into(),
+            name: name.into(),
+        })
+        .into();
+    let (view, cx) = open(cx, player);
+    let headphones = cx.debug_bounds("output-device-1").expect("headphone row");
+    for notice in ["Playback is busy. Choose the output again to retry.", ""] {
+        view.update(cx, |view, cx| {
+            view.player.output_setup.notice = notice.into();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("output-device-1"), Some(headphones));
+    }
 }
 
 #[gpui::test]

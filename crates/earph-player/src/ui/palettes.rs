@@ -578,18 +578,6 @@ fn live_output(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<Play
                         .when(!setup.can_edit, |key| key.opacity(0.48)),
                 ),
         )
-        .when(!setup.notice.is_empty(), |frame| {
-            frame.child(
-                div()
-                    .id("output-notice")
-                    .max_h(px(72.0))
-                    .overflow_y_scroll()
-                    .px(px(12.0))
-                    .py(px(8.0))
-                    .text_color(theme.sub)
-                    .child(setup.notice.clone()),
-            )
-        })
         .child(
             div()
                 .id("output-list")
@@ -598,7 +586,20 @@ fn live_output(player: &Player, theme: &Theme, rect: Rect, cx: &mut Context<Play
                 .overflow_y_scroll()
                 .children(devices),
         )
-        .child(footer().child(div().flex_1().min_w(px(0.0)).truncate().child(footer_label)))
+        .child(if setup.notice.is_empty() {
+            footer().child(div().flex_1().min_w(px(0.0)).truncate().child(footer_label))
+        } else {
+            footer().child(
+                div()
+                    .id("output-notice")
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .max_h_full()
+                    .overflow_y_scroll()
+                    .text_color(theme.sub)
+                    .child(setup.notice.clone()),
+            )
+        })
 }
 
 /// The 320 × 244 output palette.
