@@ -564,7 +564,8 @@
         "evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json",
         "evidence/sendspin/linux-ma-track-changes-20261208/bursts/bursts.json",
         "evidence/packaging/linux-arm-room-20261208/music-assistant/receipt.json",
-        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json"
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json",
+        "evidence/sendspin/ma-process-restart-linux-20261211/restart.json"
       ]
     },
     {
@@ -660,7 +661,8 @@
         "evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json",
         "evidence/sendspin/linux-ma-track-changes-20261208/bursts/bursts.json",
         "evidence/packaging/linux-arm-room-20261208/music-assistant/receipt.json",
-        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json"
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json",
+        "evidence/sendspin/ma-process-restart-linux-20261211/restart.json"
       ]
     },
     {
@@ -2613,7 +2615,8 @@
         "evidence/sendspin/linux-ma-track-changes-20261208/track-changes.json",
         "evidence/sendspin/linux-ma-track-changes-20261208/bursts/bursts.json",
         "evidence/packaging/linux-arm-room-20261208/music-assistant/receipt.json",
-        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json"
+        "evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json",
+        "evidence/sendspin/ma-process-restart-linux-20261211/restart.json"
       ],
       "requirement_ids": [
         "SRC-02",

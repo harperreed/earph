@@ -1011,6 +1011,10 @@
       {
         "record": "docs/evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/ma-process-restart-linux-20261211/restart.json",
+        "scope": "scoped"
       }
     ],
     "SRC-03": [
@@ -1148,6 +1152,10 @@
       },
       {
         "record": "docs/evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/ma-process-restart-linux-20261211/restart.json",
         "scope": "scoped"
       }
     ],
@@ -4690,6 +4698,10 @@
       },
       {
         "record": "docs/evidence/packaging/linux-arm-room-20261208/music-assistant/local-candidate-725819fb.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/ma-process-restart-linux-20261211/restart.json",
         "scope": "scoped"
       }
     ],
