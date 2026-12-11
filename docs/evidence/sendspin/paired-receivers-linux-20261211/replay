@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# ABOUTME: Replay a two-receiver Sendspin stream in one network-isolated Linux container.
+# ABOUTME: Read existing builds and retain only small receipts in a fresh output directory.
+set -euo pipefail
+umask 077
+if [[ $# -ne 6 ]]; then
+    echo "usage: replay LOCAL_IMAGE PRODUCT_DIR SENDSPIN_CLI_TEST PEER_VENV UV_BINARY NEW_RUN_DIR" >&2
+    exit 2
+fi
+fixture=$(dirname "$(realpath "$0")")
+repo=$(git -C "$fixture" rev-parse --show-toplevel)
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} || ! -f ${EARPH_TEST_WORK_ROOT%/*}/.earph-test-lease-v1 ]]; then
+    exec "$repo/scripts/test-workspace" -- "$fixture/replay" "$@"
+fi
+image=$(docker image inspect --format '{{.Id}}' "$1")
+products=$(realpath -e "$2")
+helper=$(realpath -e "$3")
+venv=$(realpath -e "$4")
+uv=$(realpath -e "$5")
+for exe in "$products/earph" "$products/earph-engine" "$helper" "$venv/bin/python" "$uv"; do
+    [[ -x $exe ]] || { echo "Missing executable: $exe" >&2; exit 1; }
+done
+mkdir -m 700 -- "$6"
+out=$(realpath "$6")
+raw=$(mktemp -d "$EARPH_TEST_WORK_ROOT/captures.XXXXXXXX")
+name=earph-paired-$(cat /proc/sys/kernel/random/uuid)
+cleanup() {
+    if docker container inspect "$name" >/dev/null 2>&1; then
+        docker container rm -f "$name" >/dev/null
+    fi
+    rm -rf -- "$raw"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+for exe in "$products/earph" "$products/earph-engine" "$helper"; do
+    hash=$(sha256sum < "$exe")
+    printf '%s  %s\n' "${hash%% *}" "$(basename "$exe")"
+done > "$out/products.sha256"
+printf '%s\n' "$image" > "$out/image-id"
+mounts=()
+for file in earph-engine/tests/support/sendspin_player_server.py earph-network/tests/support/sendspin_peer.py earph-sendspin/tests/support/session_peer.py; do
+    mounts+=(--mount "type=bind,src=$repo/crates/$file,dst=/repo/crates/$file,readonly")
+done
+timeout --kill-after=5s 90s docker run --rm --name "$name" --pull=never --network none --read-only \
+    --pids-limit 128 --memory 512m --ulimit fsize=12582912:12582912 \
+    --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges \
+    --tmpfs /tmp:rw,mode=1777,size=32m --mount type=bind,src=/usr,dst=/usr,readonly \
+    --mount "type=bind,src=$products/earph,dst=/binp/earph,readonly" \
+    --mount "type=bind,src=$products/earph-engine,dst=/binp/earph-engine,readonly" \
+    --mount "type=bind,src=$helper,dst=/binp/fixture-helper,readonly" \
+    --mount "type=bind,src=$venv,dst=/venv,readonly" --mount "type=bind,src=$uv,dst=/binp/uv,readonly" \
+    --mount "type=bind,src=$fixture/probe.py,dst=/probe.py,readonly" --mount "type=bind,src=$raw,dst=/captures" \
+    "${mounts[@]}" -e HOME=/tmp -e UV_CACHE_DIR=/tmp/uv -e PYTHONDONTWRITEBYTECODE=1 \
+    --entrypoint /usr/bin/bash "$image" -ec '
+        ip addr add 10.33.7.9/32 dev lo
+        exec setpriv --reuid="$1" --regid="$2" --clear-groups timeout --kill-after=3s 45s \
+            /binp/uv run --offline --no-project -- /venv/bin/python -B /probe.py
+    ' _ "$(id -u)" "$(id -g)" > "$out/observations.jsonl"
+ruby "$fixture/verify.rb" "$out/observations.jsonl"

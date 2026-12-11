@@ -595,7 +595,8 @@
         "evidence/sendspin/fir-preview-linux-20261127.json",
         "evidence/sendspin/fir-application-linux-20261127.json",
         "evidence/sendspin/latency-profiles-linux-20261128.json",
-        "evidence/sendspin/paired-clock-model-20261208/clock-test.json"
+        "evidence/sendspin/paired-clock-model-20261208/clock-test.json",
+        "evidence/sendspin/paired-receivers-linux-20261211/clock-test.json"
       ]
     },
     {
@@ -2637,7 +2638,8 @@
         "evidence/sendspin/fir-preview-linux-20261127.json",
         "evidence/sendspin/fir-application-linux-20261127.json",
         "evidence/sendspin/latency-profiles-linux-20261128.json",
-        "evidence/sendspin/paired-clock-model-20261208/clock-test.json"
+        "evidence/sendspin/paired-clock-model-20261208/clock-test.json",
+        "evidence/sendspin/paired-receivers-linux-20261211/clock-test.json"
       ],
       "requirement_ids": [
         "SRC-03",

@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-11",
+  "evidence_id": "paired-receivers-linux-20261211",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SRC-03"
+  ],
+  "acceptance_ids": [
+    "AC-17"
+  ],
+  "scope_description": "Two concurrent Linux Earph receivers rendered identical timestamped PCM to separate ALSA file outputs through a stream clear with asymmetric delivery jitter.",
+  "source_commit": "012f2af4f72cb08b44448b092cca224ebf9bec50",
+  "source_dirty": false,
+  "source_inputs_sha256": "e6d533def259ec16b39938b840289bb5a758fe50c45429d9e69b7ad32ca5d6d4",
+  "dependency_lock_sha256": "361896bc40d42c56d31b6aad32729c536c3baa571a7f78eabcb8c2f6233718ae",
+  "product_sha256": {
+    "earph": "82c976de963e35e527f3f1ada5176aa09877b09f6a5571aff757f9f542defbd3",
+    "earph-engine": "d31981df75d527cc08b6d5d979cb5caa90f5b6c0283ab25801a2132f5c3e2cc2",
+    "sendspin_cli-000af31220693514": "c81c240022d8c8cd9cadb93419ce679900be25230615e7a0f9520bdb5d63d10d"
+  },
+  "container_image_id": "sha256:84c7fae6b256dcc56a350790e2a9715eefc7dad662a9d8e8a472363aa71ef18d",
+  "source_files": {
+    "docs/evidence/sendspin/paired-receivers-linux-20261211/probe.py": "a2c886f1a28789b87325cdfe5c62819824bab61062f506e38d861055928d5867",
+    "docs/evidence/sendspin/paired-receivers-linux-20261211/replay": "a9dcae8a6fea5e5cf14f08284542d9627060ed33dddcfd6fd7c0434eb81744bc",
+    "docs/evidence/sendspin/paired-receivers-linux-20261211/verify.rb": "911458a6e114a93d463a9e4f3a22d559771d01a461183e64de232efcce96d841",
+    "crates/earph-engine/tests/support/sendspin_player_server.py": "785ce47a97c4636757bc1f5d25792a66c78956febe9274826a31b822f394f660",
+    "crates/earph-network/tests/support/sendspin_peer.py": "5c6f6a2a0dd0662d7ff070f09bcf4b7217869043c5ee1284b35e3647efea7724",
+    "crates/earph-sendspin/tests/support/session_peer.py": "b22149a6aa28b28fab3089fe02e4d4af7f0f2f85a2306980a8ec23d6be919cb1",
+    "scripts/sendspin-loopback/peer-requirements.txt": "6bb674e597b3967d9b91de27763bf5b1551ded4995d160d1e9726b5cebbfedef",
+    "scripts/test-workspace": "61d4697de960ebc4d211f5f1d7d74188215a198a328af17cc520be1a6fe74ea6",
+    "scripts/test_workspace.py": "e3f0c5c9586ca533c551862285fbf8bbc7ea6936b506bcef451dab6861815397"
+  },
+  "protocol": {
+    "rate_hz": 48000,
+    "channels": 2,
+    "pcm": "signed 16-bit little-endian",
+    "pattern_frames_per_segment": 24000,
+    "preamble_frames_per_segment": 4800,
+    "segments": 2,
+    "chunk_frames": 1200,
+    "nominal_send_lead_us": 300000,
+    "selected_extra_delay_to_b_us": 12000,
+    "route": "Separate ALSA file PCMs with null slaves on one Linux host.",
+    "pass_criteria": "Both negotiated players enter streaming, anchor once per segment, and return to awaiting_stream. Every source pattern occurs once per output, each entire file reconstructs exactly, and the owners report zero dropped frames, underruns, late chunks and reconnects."
+  },
+  "trials": [
+    {
+      "observations": "trial-1.jsonl",
+      "observations_sha256": "3839bf6470eda12661e6d3dd91bad2663224651090623701080a21f22e053c72",
+      "capture_frames": {
+        "a": 90834,
+        "b": 90825
+      },
+      "delayed_chunks_to_b": 12,
+      "delayed_chunk_issue_delay_us": [
+        12131,
+        13032
+      ],
+      "b_minus_a_file_frame_index": {
+        "before_clear": 10,
+        "after_clear": 62
+      },
+      "b_minus_a_marker_interval_frames": 52,
+      "owner_max_abs_error_us": {
+        "a": 297247,
+        "b": 297453
+      }
+    },
+    {
+      "observations": "trial-2.jsonl",
+      "observations_sha256": "1ea54bb3fe92f391e25d74a470bbe460cba04a604267692e8c6e04980a5cf149",
+      "capture_frames": {
+        "a": 90475,
+        "b": 90501
+      },
+      "delayed_chunks_to_b": 12,
+      "delayed_chunk_issue_delay_us": [
+        12163,
+        13040
+      ],
+      "b_minus_a_file_frame_index": {
+        "before_clear": -11,
+        "after_clear": -10
+      },
+      "b_minus_a_marker_interval_frames": 1,
+      "owner_max_abs_error_us": {
+        "a": 297560,
+        "b": 298060
+      }
+    }
+  ],
+  "limits": "File index zero is local to each capture. The interval comparison removes the independent file origins. These runs establish no presentation-time tolerance. The owners report unqualified timing, an ALSA client estimate and no correction. Independent DAC clocks, common recorder timestamps, long-run drift, a latency or FIR change, a late chunk, an underrun, and acoustic offsets remain unmeasured.",
+  "recorded_trials_launcher_sha256": "dc55e2474449bd1b5fd309892fd7543dbf71aa526814501470a40fe0787edf98",
+  "launcher_storage_check": {
+    "method": "During each supervised real replay, inspect both nonempty PCM files, their directory and filesystem type. After exit, verify the raw directory and supervisor workspace are gone. Count the remaining receipt bytes.",
+    "original": {
+      "launcher_sha256": "dc55e2474449bd1b5fd309892fd7543dbf71aa526814501470a40fe0787edf98",
+      "raw_directory": "NEW_RUN_DIR/captures.*",
+      "raw_files_seen_nonempty": 2,
+      "raw_filesystem": "ext2/ext3",
+      "receipts_filesystem": "ext2/ext3",
+      "both_captures_verified": true,
+      "cleaned": true,
+      "receipt_bytes": 7829,
+      "observations_sha256": "898a7b2ecc52a233e2287750ab08e2cc2f7561f054fb13a2d7fd7c9641cf94f5"
+    },
+    "corrected": {
+      "launcher_sha256": "407f8ccc570ec23ee445ea402da9f6f34b623926b73ac2e811cc250d493122d6",
+      "raw_directory": "EARPH_TEST_WORK_ROOT/captures.*",
+      "raw_files_seen_nonempty": 2,
+      "raw_filesystem": "ext2/ext3",
+      "receipts_filesystem": "tmpfs",
+      "both_captures_verified": true,
+      "cleaned": true,
+      "receipt_bytes": 7826,
+      "observations_sha256": "e11823c85610e9608e00864e289c7c309bef1c198c7b1c3b81fa261ecdeaf6b0"
+    },
+    "retained_names": [
+      "image-id",
+      "observations.jsonl",
+      "products.sha256"
+    ],
+    "tmpfs_workspace_base_refused": true,
+    "inherited_work_root": {
+      "launcher_sha256": "a9dcae8a6fea5e5cf14f08284542d9627060ed33dddcfd6fd7c0434eb81744bc",
+      "result": "An inherited work-root path without a lease triggered a fresh supervised run. Both captures verified. A tmpfs base was rejected before starting the container.",
+      "retained_files": 3,
+      "observations_sha256": "3e62740cb58f4f8b2a9feb4bd92ed805c64d5fb066f016d8e8b1e6a5645b69f6"
+    }
+  }
+}
