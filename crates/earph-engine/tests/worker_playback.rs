@@ -108,10 +108,7 @@ impl Controller {
             expected_revision: None,
             payload,
         };
-        serde_json::from_slice(
-            &request(&self.runtime, &serde_json::to_vec(&command).unwrap()).unwrap(),
-        )
-        .unwrap()
+        self.exchange(&command)
     }
     fn send(&self, payload: Command) -> Value {
         let state = self.state();
@@ -129,10 +126,20 @@ impl Controller {
             expected_revision: state["revision"].as_u64(),
             payload,
         };
-        serde_json::from_slice(
-            &request(&self.runtime, &serde_json::to_vec(&command).unwrap()).unwrap(),
-        )
-        .unwrap()
+        self.exchange(&command)
+    }
+    fn exchange(&self, command: &CommandEnvelope) -> Value {
+        let bytes = serde_json::to_vec(command).unwrap();
+        let reply = request(&self.runtime, &bytes).unwrap_or_else(|error| {
+            let payload = serde_json::to_value(&command.payload).unwrap();
+            let method = payload["method"].as_str().unwrap();
+            panic!(
+                "{method} {} (expected revision {:?}): {error}",
+                command.request_id.as_str(),
+                command.expected_revision
+            )
+        });
+        serde_json::from_slice(&reply).unwrap()
     }
     fn apply(&self, payload: Command) {
         let reply = self.send(payload);
