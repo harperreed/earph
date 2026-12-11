@@ -26,7 +26,7 @@ Earph Room runs headless on 64-bit Linux. Open its phone interface to join Music
 The Rust engine owns the queue, audio output and DSP graph. The desktop and CLI control the same engine.
 After a crash, the player restores the queue muted.
 The full product contract lives in [the specification](docs/SPEC.md).
-Follow the [release plan](docs/superpowers/plans/2026-11-21-release-completion.md) for current progress.
+The Mac Music Assistant receiver and the standalone engine have separate release decisions. [Release tracks and current status](docs/superpowers/plans/2026-11-21-release-completion.md#release-tracks)
 See [local decoding](docs/local-playback.md) for supported files and offline commands.
 See [the state-machine map](docs/state-machines.md) for state owners, transitions, and recovery actions.
 See [renderer ownership](docs/renderer-control.md) and [UPnP wire handling](docs/upnp-protocol-surface.md) for the disabled protocol foundation.

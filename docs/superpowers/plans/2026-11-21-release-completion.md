@@ -6,6 +6,17 @@ Its M0–M4 requirements define this release. Requirements marked LATER remain f
 Keep [requirements.json](../../requirements.json) as the canonical requirement catalog.
 Keep exact execution evidence separate from intended behavior and catalog progress labels.
 
+## Release tracks
+
+Doctor Biz approved separate release decisions on December 11, 2026. The [behavior ledger](../../../behavior_verification.csv) tracks the Mac receiver candidate under TRACE-06667 and standalone engine DSD under TRACE-00201.
+
+| Track | Evidence on hand | Next release check |
+| --- | --- | --- |
+| Earph Native for Mac | The Apple silicon preview from `6ef69cff` is ad hoc signed and unnotarized. All four executable hashes matched on recheck. | Build the named Mac candidate, check the extracted app, and exercise pairing or saved Join, PCM playback, track changes and output on macOS. Assess distribution signing for the intended channel. |
+| Standalone engine | The public engine prepares DSF and uncompressed DFF. It currently refuses direct DSD output to every DAC. | Implement a qualified route and verify actual DoP output before claiming direct DSD support. PLAY-07 and AC-13 stay open. |
+
+The integrated v0.1 counts cover the whole catalog. A shared engine issue that affects Sendspin PCM playback still applies to the Mac receiver. [Mac build and packaging](../../../macos/README.md#build-and-check) · [DSD implementation](../../dsd-software.md)
+
 ## Using the player today
 
 Earph Native receives music from Music Assistant. Opening the app starts Join with the pairing saved on this Mac. On first use, enter the server IP, choose **Pair and Join**, and enter Earph’s code in Music Assistant.

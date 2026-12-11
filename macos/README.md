@@ -53,6 +53,10 @@ For other formats, System output can use macOS conversion. Profiles with explici
 The default buffer holds 4,096 frames. The period is 64 frames.
 Keep explicit buffer choices when they suit the selected output.
 
+## Receiver release status
+
+Earph Native ships on its own schedule as a Music Assistant PCM receiver. The available Apple silicon download is a preview. The standalone engine tracks direct DSD output separately under PLAY-07. [Release tracks and outstanding checks](../docs/superpowers/plans/2026-11-21-release-completion.md#release-tracks)
+
 ## Build and check
 
 On a Mac, build and test Earph Native with a fresh output directory:

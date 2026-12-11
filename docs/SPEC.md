@@ -538,6 +538,8 @@ Do not assign parallel agents to modify the same shared schema or control semant
 
 ## 19. Release evidence and definition of done
 
+Earph Native has a separate release decision for its Mac Music Assistant receiver. Qualify the packaged receiver on macOS using Sendspin PCM playback. Direct DSF/DFF output through DoP stays in the standalone engine’s integrated release scope. Record both outcomes in the [behavior ledger](../behavior_verification.csv).
+
 A requirement is not complete because a screenshot looks correct or a unit test exists. Link it to exact passing evidence for the claimed environment and behavior.
 
 Each evidence record MUST contain requirement/scenario IDs, commit/build identity, dependency lock hash, OS/architecture/backend/device identity, fixture and graph hashes, test command/harness version, expected result, observed result, status, timestamps, artifact paths and hashes. Hardware-specific evidence must identify the measurement boundary and procedure.

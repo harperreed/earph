@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T22:23:20.867Z",
-  "headline": "Play Music Assistant on your Mac.",
-  "focus": "14 open requirements need hardware checks, 12 software work, one signing and one legal review. Some overlap.",
-  "summary": "38/59 requirements and 26/41 scenarios pass. The rest are partial.",
+  "updated_at": "2026-12-11T22:38:01.398Z",
+  "headline": "Integrated v0.1",
+  "focus": "The Mac Music Assistant PCM receiver preview is available. Its shipping candidate is unverified. Standalone engine direct DSD is unavailable.",
+  "summary": "38/59 requirements and 26/41 scenarios pass. Others are partial. Open requirements overlap. 14 need hardware checks, 12 software work, 1 signing and 1 legal review.",
   "task_states": {
     "T01": "done",
     "T02": "done",
@@ -27,23 +27,23 @@
   "milestone_states": {
     "M0": {
       "state": "active",
-      "detail": "4/5 requirements and 3/3 scenarios pass. Two pinned FIR trials completed the architecture scenario. Verified Rust ownership, fault harness, v1 schema compatibility and dependency pins. License review remains open."
+      "detail": "4/5 requirements, 3/3 scenarios pass. Two pinned FIR trials completed the architecture scenario. Verified Rust ownership, fault harness, v1 schema compatibility and dependency pins. License review open."
     },
     "M1": {
       "state": "active",
-      "detail": "9/20 requirements and 3/7 scenarios pass. Mac speaker seek and Pause during playback passed. Pause during post-seek buffering failed on a virtual Mac output. PCM policy and profile reload passed. AirPods, latency and independent measurements remain open."
+      "detail": "9/20 requirements, 3/7 scenarios pass. Mac speaker seek and Pause passed during playback. Pause failed during post-seek buffering on a virtual Mac output. PCM policy and profile reload passed. Check AirPods, latency and independent measurements."
     },
     "M2": {
       "state": "active",
-      "detail": "14/16 requirements and 9/11 scenarios pass on local main. Both desktop inspectors matched the player’s active graph across sample-rate changes. Mac endurance, physical latency and a played PCM/DSD transition remain open."
+      "detail": "14/16 requirements, 9/11 scenarios pass on local main. Both desktop inspectors matched the active player graph across sample-rate changes. Check Mac endurance, physical latency and a played PCM/DSD transition."
     },
     "M3": {
       "state": "active",
-      "detail": "4/8 requirements and 5/8 scenarios pass. The authenticated Music Assistant player changed wire formats and rejoined with its filter. Independent-clock timing and DSD carriage remain open."
+      "detail": "4/8 requirements, 5/8 scenarios pass. The authenticated Music Assistant player changed wire formats and rejoined with its filter. Check independent-clock timing and DSD carriage."
     },
     "M4": {
       "state": "active",
-      "detail": "7/10 requirements and 6/12 scenarios pass. GUI, SDK and PipeWire fallback checks passed. Physical output, signing and resource checks remain open."
+      "detail": "7/10 requirements, 6/12 scenarios pass. GUI, SDK and PipeWire fallback passed. Check physical output, signing and resources."
     }
   },
   "checks": [
@@ -1865,37 +1865,37 @@
   "active": [
     {
       "title": "Saved profiles and listening setups (T12)",
-      "detail": "Switch between two outputs and two named setups. After export/import, verify the intended profile and its volume limit."
+      "detail": "Switch two outputs and two named setups. Check profile selection and volume limit after export/import."
     },
     {
       "title": "Music Assistant over UPnP on Mac (T14)",
-      "detail": "Mac discovery passed on one explicitly selected private interface. Test discovery, playback and notifications on two real interfaces with Music Assistant and a second controller."
+      "detail": "Mac discovery passed on one explicitly chosen private interface. Test two real interfaces for discovery, playback and notifications with Music Assistant and a second controller."
     },
     {
       "title": "Keep network players in time (T15)",
-      "detail": "Two receivers passed the stream-clear test on one Linux host. Measure drift with independent DAC clocks."
+      "detail": "Two receivers passed stream clear on one Linux host. Check drift with independent DAC clocks."
     },
     {
       "title": "Play DSD safely on a supported output (T16)",
-      "detail": "Verify safe mute, stop and transitions between ordinary PCM and DSD on a named DAC. Earph still refuses real DSD playback."
+      "detail": "Verify safe mute, stop and ordinary PCM/DSD transitions on a named DAC."
     },
     {
       "title": "Explain playback and export diagnostics (T17)",
-      "detail": "The inspector shows the active filters, gain and delay. Reviewed exports now pass cross-platform replay. The complete release check is still open."
+      "detail": "The inspector shows active filters, gain and delay. Reviewed exports pass cross-platform replay. The full release check remains open."
     },
     {
       "title": "Qualify the release and installer (T18)",
-      "detail": "Test malformed inputs and performance on the target systems. Finish signing, license review and install recovery. Disposable installs, rollbacks and a Linux guest restart passed. Existing installations remain on hold."
+      "detail": "Test malformed inputs and target performance. Finish signing, license review and install recovery. Disposable installs, rollbacks and a Linux guest restart passed. Existing installs remain on hold."
     }
   ],
   "pending": [
     {
       "title": "Fix a repeated passage when playback resumes at a different sample rate",
-      "detail": "At 44.1→48 kHz, ten markers spanning at least 30 ms played twice. A 693 ms pause was silent. Without pausing, each marker played once."
+      "detail": "At 44.1→48 kHz, ten markers spanning at least 30 ms played twice around a silent 693 ms pause. Each played once without pausing."
     },
     {
       "title": "Playback timing through a physical output remains open",
-      "detail": "The two-hour virtual Mac run returned all 345,888,768 indexed frames in order. The worker missed one deadline. Core Audio’s underrun count was unavailable. Physical latency, device clocks, DAC joins and VoiceOver still need checks."
+      "detail": "Virtual Mac returned all 345,888,768 indexed frames in order over two hours. The worker missed one deadline. Core Audio underrun count unavailable. Check physical latency, device clocks, DAC joins and VoiceOver."
     },
     {
       "title": "Test physical storage power loss and upgrades to existing listener installations",
@@ -1907,6 +1907,10 @@
     }
   ],
   "activity": [
+    {
+      "title": "Release tracks",
+      "detail": "Independent release track for the Mac PCM receiver."
+    },
     {
       "title": "Linux ad55b7c6",
       "detail": "Two failures. Sendspin lost 395 stereo frames in post-clear section 3. A DSF owner command hit its read deadline. Both installer interruption suites passed. No new guest /tmp or /var/tmp entries."
