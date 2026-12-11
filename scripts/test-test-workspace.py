@@ -151,6 +151,14 @@ time.sleep(30)
             if Path(short).exists():
                 Path(short).rmdir()
 
+    def test_direct_suite_does_not_recreate_an_expired_root(self):
+        expired = self.base / "finished" / "work"
+        env = {**self.env, "EARPH_TEST_WORK_ROOT": str(expired)}
+        case = "WorkspaceTests.test_active_workspace_requires_a_held_lease_and_its_socket_directory"
+        result = subprocess.run([sys.executable, "-B", __file__, case], env=env, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(expired.parent.exists())
+
     def test_active_workspace_requires_a_held_lease_and_its_socket_directory(self):
         from test_workspace import LEASE, Run
         import fcntl
@@ -230,4 +238,9 @@ os._exit(0)
 
 
 if __name__ == "__main__":
+    from active_test_workspace import active_workspace
+
+    if not active_workspace():
+        launcher = SCRIPTS / "test-workspace"
+        os.execv(launcher, [str(launcher), "--", sys.executable, "-B", *sys.argv])
     unittest.main()
