@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T22:06:01.933Z",
+  "updated_at": "2026-12-11T22:23:20.867Z",
   "headline": "Play Music Assistant on your Mac.",
   "focus": "14 open requirements need hardware checks, 12 software work, one signing and one legal review. Some overlap.",
   "summary": "38/59 requirements and 26/41 scenarios pass. The rest are partial.",
@@ -27,19 +27,19 @@
   "milestone_states": {
     "M0": {
       "state": "active",
-      "detail": "Four of five requirements and all three scenarios pass. Two pinned FIR trials completed the architecture scenario. Rust ownership, the fault harness, v1 schema compatibility and dependency pins are verified. License review remains open."
+      "detail": "4/5 requirements and 3/3 scenarios pass. Two pinned FIR trials completed the architecture scenario. Verified Rust ownership, fault harness, v1 schema compatibility and dependency pins. License review remains open."
     },
     "M1": {
       "state": "active",
-      "detail": "Nine of 20 requirements and three of seven scenarios pass. Mac speaker seek and Pause during playback passed. Pause during post-seek buffering failed on a virtual Mac output. PCM policy and profile reload passed. AirPods, latency and independent measurements remain open."
+      "detail": "9/20 requirements and 3/7 scenarios pass. Mac speaker seek and Pause during playback passed. Pause during post-seek buffering failed on a virtual Mac output. PCM policy and profile reload passed. AirPods, latency and independent measurements remain open."
     },
     "M2": {
       "state": "active",
-      "detail": "Fourteen of 16 requirements and nine of 11 scenarios pass on local main. Both desktop inspectors matched the player’s active graph across sample-rate changes. Mac endurance, physical latency and a played PCM/DSD transition remain open."
+      "detail": "14/16 requirements and 9/11 scenarios pass on local main. Both desktop inspectors matched the player’s active graph across sample-rate changes. Mac endurance, physical latency and a played PCM/DSD transition remain open."
     },
     "M3": {
       "state": "active",
-      "detail": "Four of eight requirements and five of eight scenarios pass. The authenticated Music Assistant player changed wire formats and rejoined with its filter. Independent-clock timing and DSD carriage remain open."
+      "detail": "4/8 requirements and 5/8 scenarios pass. The authenticated Music Assistant player changed wire formats and rejoined with its filter. Independent-clock timing and DSD carriage remain open."
     },
     "M4": {
       "state": "active",
@@ -1865,11 +1865,11 @@
   "active": [
     {
       "title": "Saved profiles and listening setups (T12)",
-      "detail": "Switch between two outputs and two named setups. Check that Earph picks the intended profile and keeps its volume limit after export and import."
+      "detail": "Switch between two outputs and two named setups. After export/import, verify the intended profile and its volume limit."
     },
     {
       "title": "Music Assistant over UPnP on Mac (T14)",
-      "detail": "The Mac player answered discovery on one explicitly chosen private interface. Check two real interfaces and verify discovery, playback and notifications with Music Assistant and a second controller."
+      "detail": "Mac discovery passed on one explicitly selected private interface. Test discovery, playback and notifications on two real interfaces with Music Assistant and a second controller."
     },
     {
       "title": "Keep network players in time (T15)",
@@ -1898,15 +1898,19 @@
       "detail": "The two-hour virtual Mac run returned all 345,888,768 indexed frames in order. The worker missed one deadline. Core Audio’s underrun count was unavailable. Physical latency, device clocks, DAC joins and VoiceOver still need checks."
     },
     {
-      "title": "Physical storage power loss and existing installations still need qualification",
-      "detail": "The Linux preview passed disposable upgrade, rollback and uninstall. Linux and Mac timeout tests preserved owner and prefix. Check power loss and existing listener upgrades."
+      "title": "Test physical storage power loss and upgrades to existing listener installations",
+      "detail": "The Linux preview passed disposable upgrade, rollback and uninstall. Linux and Mac timeout tests preserved owner and prefix."
     },
     {
-      "title": "Physical playback and independent device clocks still need checks",
-      "detail": "Bluetooth skips remain uncounted. Measure dropped frames after five or six track changes. Physical desktop playback and independent clock drift remain open."
+      "title": "Check physical desktop playback and drift across independent device clocks",
+      "detail": "Bluetooth skips remain uncounted. Measure dropped frames after five or six track changes."
     }
   ],
   "activity": [
+    {
+      "title": "Linux ad55b7c6",
+      "detail": "Two failures. Sendspin lost 395 stereo frames in post-clear section 3. A DSF owner command hit its read deadline. Both installer interruption suites passed. No new guest /tmp or /var/tmp entries."
+    },
     {
       "title": "Late Sendspin",
       "detail": "Only the late receiver dropped frames in two Linux trials. Both captured all frames after clear."
