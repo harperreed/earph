@@ -3,7 +3,7 @@
 # ABOUTME: Runs Go format, static and race checks in the headless appliance module.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} || ! -f ${EARPH_TEST_WORK_ROOT%/*}/.earph-test-lease-v1 ]]; then
+if ! "$PWD/scripts/active_test_workspace.py"; then
     exec "$PWD/scripts/test-workspace" -- "$PWD/scripts/check-room" "$@"
 fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"

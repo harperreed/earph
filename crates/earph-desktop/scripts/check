@@ -2,7 +2,7 @@
 # ABOUTME: Qualifies the desktop model and real owner-process E2E without opening output.
 # ABOUTME: Uses the shared workspace lock and retains every local check artifact.
 set -euo pipefail
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+if ! "$(dirname "$0")/../../../scripts/active_test_workspace.py"; then
     exec "$(dirname "$0")/../../../scripts/test-workspace" -- bash "$0" "$@"
 fi
 package_root=$(cd "$(dirname "$0")/.." && pwd)

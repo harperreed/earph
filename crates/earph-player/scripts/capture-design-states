@@ -2,7 +2,7 @@
 # ABOUTME: Captures the real player in every design-handoff state on a private Xvfb display.
 # ABOUTME: Writes <view>-<appearance>-<art>.png files named like the design reference renders.
 set -euo pipefail
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+if ! "$(dirname "$0")/../../../scripts/active_test_workspace.py"; then
     exec "$(dirname "$0")/../../../scripts/test-workspace" -- bash "$0" "$@"
 fi
 cd "$(dirname "$0")/.."

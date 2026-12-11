@@ -3,25 +3,31 @@
 # ABOUTME: Check the run reclaimed its file fixtures and left the shared path empty.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd -P)
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+if ! "$here/active_test_workspace.py"; then
     exec "$here/test-workspace" -- bash "$0" "$@"
 fi
 trial=$(mktemp -d "$TMPDIR/queue-check.XXXXXX")
 mkdir "$trial/shared" "$trial/runs"
 # The failing shell is executable, but cannot serve the owner's protocol.
-if env -u EARPH_TEST_WORK_ROOT -u EARPH_TEST_SOCKET_ROOT EARPH_TEST_TMP_BASE="$trial/runs" \
-    bwrap --bind / / --bind "$trial/shared" /tmp \
-    node "$here/qualify-local-queue.mjs" /bin/sh >"$trial/output" 2>&1; then
-    echo 'Queue qualification accepted a failed owner' >&2
-    exit 1
-fi
-if ! grep -Eq 'Engine exited before owner startup|Engine could not start: spawn /bin/sh EACCES' "$trial/output"; then
-    cat "$trial/output" >&2
-    exit 1
-fi
-for directory in "$trial/shared" "$trial/runs"; do
-    if [[ -n $(find "$directory" -mindepth 1 -maxdepth 1 -print -quit) ]]; then
-        echo "Queue qualification left data in $directory" >&2
+for mode in standalone expired; do
+    environment=(-u EARPH_TEST_WORK_ROOT -u EARPH_TEST_SOCKET_ROOT)
+    if [[ $mode == expired ]]; then
+        environment=("EARPH_TEST_WORK_ROOT=$trial/finished/work" "EARPH_TEST_SOCKET_ROOT=/tmp")
+    fi
+    if env "${environment[@]}" TMPDIR=/tmp EARPH_TEST_TMP_BASE="$trial/runs" \
+        bwrap --bind / / --bind "$trial/shared" /tmp \
+        node "$here/qualify-local-queue.mjs" /bin/sh >"$trial/output" 2>&1; then
+        echo 'Queue qualification accepted a failed owner' >&2
         exit 1
     fi
+    if ! grep -Eq 'Engine exited before owner startup|Engine could not start: spawn /bin/sh EACCES' "$trial/output"; then
+        cat "$trial/output" >&2
+        exit 1
+    fi
+    for directory in "$trial/shared" "$trial/runs"; do
+        if [[ -n $(find "$directory" -mindepth 1 -maxdepth 1 -print -quit) ]]; then
+            echo "Queue qualification with $mode workspace left data in $directory" >&2
+            exit 1
+        fi
+    done
 done

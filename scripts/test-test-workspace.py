@@ -151,6 +151,32 @@ time.sleep(30)
             if Path(short).exists():
                 Path(short).rmdir()
 
+    def test_active_workspace_requires_a_held_lease_and_its_socket_directory(self):
+        from test_workspace import LEASE, Run
+        import fcntl
+
+        run = Run(REPO, self.base)
+        run.create()
+        self.addCleanup(run.remove)
+        work = str(run.path / "work")
+        env = {**self.env, "TMPDIR": work, "EARPH_TEST_WORK_ROOT": work, "EARPH_TEST_SOCKET_ROOT": str(run.short)}
+        probe = [SCRIPTS / "active_test_workspace.py"]
+        self.assertEqual(subprocess.run(probe, env=env).returncode, 0)
+        wrong_socket = {**env, "EARPH_TEST_SOCKET_ROOT": str(self.base)}
+        self.assertEqual(subprocess.run(probe, env=wrong_socket).returncode, 1)
+        outside_temp = {**env, "TMPDIR": str(self.base)}
+        self.assertEqual(subprocess.run(probe, env=outside_temp).returncode, 1)
+        ordinary_file = Path(work) / "file"
+        ordinary_file.touch()
+        with self.subTest("TMPDIR must be a directory"):
+            self.assertEqual(subprocess.run(probe, env={**env, "TMPDIR": str(ordinary_file)}).returncode, 1)
+        run.close_handles()
+        self.assertEqual(subprocess.run(probe, env=env).returncode, 1)
+        with (run.path / LEASE).open("rb") as inspector:
+            fcntl.flock(inspector, fcntl.LOCK_EX)
+            with self.subTest("cleanup scan holds the stale lease"):
+                self.assertEqual(subprocess.run(probe, env=env).returncode, 1)
+
     def test_default_go_build_cache_follows_run_lifetime(self):
         env = self.env.copy()
         env.pop("GOCACHE", None)

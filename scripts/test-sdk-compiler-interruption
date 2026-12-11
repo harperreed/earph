@@ -3,7 +3,7 @@
 # ABOUTME: Hold the compiler at a FIFO and check that its processes and scratch disappear.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd -P)
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+if ! "$here/active_test_workspace.py"; then
     exec "$here/test-workspace" -- bash "$0" "$@"
 fi
 case_dir=$(mktemp -d "$TMPDIR/sdk-interrupt.XXXXXX")

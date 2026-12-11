@@ -2,7 +2,7 @@
 # ABOUTME: Builds the standard macOS controller against generated Rust bindings.
 # ABOUTME: Retains compiler logs, static link inputs, and separate native products.
 set -euo pipefail
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+if ! "$(dirname "$0")/active_test_workspace.py"; then
     exec "$(dirname "$0")/test-workspace" -- bash "$0" "$@"
 fi
 repo_root=$(cd "$(dirname "$0")/.." && pwd)

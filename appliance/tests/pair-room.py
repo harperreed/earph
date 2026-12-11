@@ -10,6 +10,7 @@ import json
 import os
 import secrets
 import signal
+import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager, suppress
@@ -335,7 +336,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     os.umask(0o077)
-    if "EARPH_TEST_WORK_ROOT" not in os.environ:
+    if subprocess.run([ROOT / "scripts/active_test_workspace.py"]).returncode:
         wrapper = ROOT / "scripts/test-workspace"
         os.execv(wrapper, [str(wrapper), "--", sys.executable, *sys.argv])
     # The supervisor reaps surviving session children before it removes these directories.

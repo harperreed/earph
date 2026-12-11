@@ -2,7 +2,7 @@
 # ABOUTME: Runs the Linux GPUI hotplug test with a clocked, private PipeWire sink.
 # ABOUTME: Starts only the software sink and the routing policy on a fresh local socket.
 set -euo pipefail
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+if ! "$(dirname "$0")/../../../scripts/active_test_workspace.py"; then
     exec "$(dirname "$0")/../../../scripts/test-workspace" -- bash "$0" "$@"
 fi
 [[ $# -gt 0 ]] || { echo 'Usage: with-test-audio COMMAND [ARG ...]' >&2; exit 2; }

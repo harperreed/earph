@@ -74,7 +74,7 @@ class Run:
     def __init__(self, repo, base):
         self.repo = repo.resolve()
         self.base = base
-        self.path = self.short = self.lease = None
+        self.path = self.short = self.lease = self.work_fd = None
         self.owned = {}
         self.boot = boot_id()
 
@@ -91,7 +91,11 @@ class Run:
             self.short = Path(tempfile.mkdtemp(prefix="es-", dir=SHORT_BASE))
             self.owned[self.short] = identity(self.short)
             self.record(0, "allocated")
-            (self.path / "work").mkdir()
+            work = self.path / "work"
+            work.mkdir()
+            self.work_fd = os.open(work, os.O_RDONLY | os.O_DIRECTORY)
+            # Inspectors lock the lease file. Only the supervisor locks the work directory.
+            fcntl.flock(self.work_fd, fcntl.LOCK_EX)
         except BaseException:
             self.remove()
             raise
@@ -115,8 +119,14 @@ class Run:
             if self.path is not None and self.path.exists():
                 shutil.rmtree(self.path)
         finally:
-            if self.lease is not None:
-                self.lease.close()
+            self.close_handles()
+
+    def close_handles(self):
+        if self.work_fd is not None:
+            os.close(self.work_fd)
+            self.work_fd = None
+        if self.lease is not None:
+            self.lease.close()
 
 
 def group_exists(pgid):

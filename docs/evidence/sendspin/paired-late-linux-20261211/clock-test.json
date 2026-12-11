@@ -34,7 +34,7 @@
     "crates/earph-sendspin/tests/support/session_peer.py": "b22149a6aa28b28fab3089fe02e4d4af7f0f2f85a2306980a8ec23d6be919cb1",
     "scripts/sendspin-loopback/peer-requirements.txt": "6bb674e597b3967d9b91de27763bf5b1551ded4995d160d1e9726b5cebbfedef",
     "scripts/test-workspace": "61d4697de960ebc4d211f5f1d7d74188215a198a328af17cc520be1a6fe74ea6",
-    "scripts/test_workspace.py": "e3f0c5c9586ca533c551862285fbf8bbc7ea6936b506bcef451dab6861815397"
+    "docs/evidence/sendspin/paired-receivers-linux-20261211/test_workspace.py.source": "e3f0c5c9586ca533c551862285fbf8bbc7ea6936b506bcef451dab6861815397"
   },
   "trials": [
     {

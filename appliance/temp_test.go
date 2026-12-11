@@ -5,12 +5,13 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"syscall"
 	"testing"
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("EARPH_TEST_WORK_ROOT") == "" {
+	if exec.Command("../scripts/active_test_workspace.py").Run() != nil {
 		wrapper := "../scripts/test-workspace"
 		if err := syscall.Exec(wrapper, append([]string{wrapper, "--"}, os.Args...), os.Environ()); err != nil {
 			fmt.Fprintln(os.Stderr, err)

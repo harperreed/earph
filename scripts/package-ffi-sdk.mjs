@@ -79,12 +79,11 @@ const name = 'earph-sdk-' + version + '-' + target;
 const archive = path.join(values.output, name + '.tar.gz');
 fs.mkdirSync(values.output, { recursive: true });
 // Publish with a hard link. Keep the disposable stage on the destination filesystem.
-const selectBase = fileURLToPath(new URL('./package_stage.py', import.meta.url));
-const base = JSON.parse(execFileSync('python3', [selectBase, values.output], {
+const selectStage = fileURLToPath(new URL('./package_stage.py', import.meta.url));
+const { base, work } = JSON.parse(execFileSync('python3', [selectStage, values.output], {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'],
 }));
-const work = process.env.EARPH_TEST_WORK_ROOT;
-if (!work || fs.statSync(work).dev !== fs.statSync(values.output).dev) {
+if (!work) {
   process.env.EARPH_TEST_TMP_BASE = base;
   delete process.env.EARPH_TEST_WORK_ROOT;
   await import('./qualification-workspace.mjs');

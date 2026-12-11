@@ -2,7 +2,7 @@
 # ABOUTME: Copies tracked Earph sources into an explicitly approved private Mac task folder.
 # ABOUTME: Runs pinned native checks without deleting files or starting audio devices.
 set -euo pipefail
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+if ! "$(dirname "$0")/active_test_workspace.py"; then
     exec "$(dirname "$0")/test-workspace" -- bash "$0" "$@"
 fi
 earph_inspect=false

@@ -6,7 +6,7 @@ if [[ $# != 2 || ! -x $1 || $2 != /* ]]; then
     echo 'Usage: scripts/qualify-pipewire ENGINE_BINARY NEW_ABSOLUTE_RESULT_DIRECTORY' >&2
     exit 2
 fi
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+if ! "$(dirname "$0")/active_test_workspace.py"; then
     exec "$(dirname "$0")/test-workspace" -- bash "$0" "$@"
 fi
 umask 077

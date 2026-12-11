@@ -7,6 +7,7 @@ import shlex
 import sys
 import tempfile
 
+from active_test_workspace import active_workspace
 from test_workspace import REPO, check_disk, configured_base
 
 
@@ -26,12 +27,20 @@ def stage_base(destination):
     return destination
 
 
+def stage_workspace(destination):
+    """Reuse a live workspace only when it can hard-link to the destination."""
+    base = stage_base(destination)
+    if active_workspace():
+        work = Path(os.environ["EARPH_TEST_WORK_ROOT"])
+        if work.stat().st_dev == destination.stat().st_dev:
+            return base, work
+    return base, None
+
+
 def package_stage(output):
     """Return a scoped staging directory on the same device as the final hard link."""
-    destination = output.parent.resolve()
-    base = stage_base(destination)
-    work = os.environ.get("EARPH_TEST_WORK_ROOT")
-    if not work or Path(work).stat().st_dev != destination.stat().st_dev:
+    base, work = stage_workspace(output.parent.resolve())
+    if work is None:
         launcher = Path(__file__).resolve().with_name("test-workspace")
         env = dict(os.environ, EARPH_TEST_TMP_BASE=str(base))
         os.execve(launcher, [str(launcher), "--", sys.executable, *sys.argv], env)
@@ -41,6 +50,7 @@ def package_stage(output):
 if __name__ == "__main__":
     # The Node SDK producer uses the same device and cleanup rules as the Python packagers.
     try:
-        print(json.dumps(str(stage_base(Path(sys.argv[1]).resolve()))))
+        base, work = stage_workspace(Path(sys.argv[1]).resolve())
+        print(json.dumps({"base": str(base), "work": str(work) if work else None}))
     except (OSError, ValueError) as error:
         sys.exit(f"package stage: {error}")

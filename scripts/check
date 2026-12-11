@@ -7,10 +7,11 @@ if [[ $# -gt 1 || ($# -eq 1 && $1 != --skip-installer-interruptions) ]]; then
     echo "usage: scripts/check [--skip-installer-interruptions]" >&2
     exit 2
 fi
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} || ! -f ${EARPH_TEST_WORK_ROOT%/*}/.earph-test-lease-v1 ]]; then
+if ! "$PWD/scripts/active_test_workspace.py"; then
     exec "$PWD/scripts/test-workspace" -- "$PWD/scripts/check" "$@"
 fi
 python3 -B scripts/test-test-workspace.py
+python3 -B scripts/test-package-stage.py
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --locked -p earph-engine --bin earph-engine --bin earph

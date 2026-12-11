@@ -13,7 +13,7 @@ directions=(http-first sendspin-first local-to-http http-to-local local-to-sends
 if [[ $# == 4 ]]; then
     case $4 in http-first|sendspin-first|local-to-http|http-to-local|local-to-sendspin|sendspin-to-local) directions=("$4") ;; *) echo "Unknown handoff direction" >&2; exit 2 ;; esac
 fi
-if [[ -z ${EARPH_TEST_WORK_ROOT:-} ]]; then
+if ! "$(dirname "$0")/active_test_workspace.py"; then
     exec "$(dirname "$0")/test-workspace" -- bash "$0" "$@"
 fi
 umask 077

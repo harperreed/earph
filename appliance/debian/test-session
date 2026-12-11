@@ -4,7 +4,7 @@
 set -eu
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-if [ -z "${EARPH_TEST_WORK_ROOT:-}" ]; then
+if ! "$here/../../scripts/active_test_workspace.py"; then
     exec "$here/../../scripts/test-workspace" -- "$0" "$@"
 fi
 temp=$(mktemp -d "$EARPH_TEST_WORK_ROOT/session-XXXXXXXX")
