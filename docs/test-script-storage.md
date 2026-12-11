@@ -19,6 +19,8 @@ Run a standalone operator through its usual entry point. The checkout's verifica
 
 The local Linux regression `scripts/test-qualification-workspace` requires bubblewrap, FFmpeg and Node. It forces owner startup to fail inside an isolated mount. It checks both scratch locations after a standalone launch and after inheriting an expired workspace. Checkout qualifications use a held lease and the recorded workspace and socket directories before reusing scratch. The original operator left an `earph-ac08-*` directory after the owner failed.
 
+Run `scripts/test-evidence-workspace -v` on Linux with Ruby and bubblewrap to check six replay failure paths. It checks for leftover staging directories, socket directories, and an owner interrupted during startup.
+
 On Linux with GCC, `scripts/test-sdk-compiler-interruption` holds the real frontend at a FIFO and interrupts the standalone SDK checker. It checks that the compiler, frontend and scratch are gone.
 
 The Linux checks exercised a successful queue with 26,112 exact capture bytes, both CLI reply deadlines, and directory fsync failure under strace. Other runs covered mixed PCM queues, DSD refusal, graph and source-fidelity replays, packaged listener formats, the Kotlin SDK consumer, Debian package creation and replay interruption. The Mac GUI, hosted keychain, Docker services, physical audio and ARM guest require separate environments or inputs. They did not run in this check.
