@@ -251,20 +251,33 @@ impl<'a> Media<'a> {
         });
     }
 
+    fn admit(&mut self, chunk: &[u8], timestamp: i64) {
+        let source = &mut self.connection.source;
+        let before = source.reducer.timeline.usage().allocated_frames;
+        self.connection.peer.send_chunk(timestamp, chunk);
+        wait("the worker admits this chunk", || {
+            matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
+                && source.reducer.timeline.usage().allocated_frames > before
+        });
+        self.sent_frames += (chunk.len() / 4) as u64;
+    }
+
+    /// Let the worker see the chunk early, then withhold its next tick until after the target.
+    pub(in crate::worker) fn wake_late(&mut self, chunk: &[u8], lead_us: i64, late_us: i64) -> i64 {
+        let target = self.now + lead_us;
+        self.admit(chunk, target);
+        self.render();
+        self.now = target + late_us;
+        OUTPUT_TIME.set(Some(self.instant(self.now)));
+        self.render();
+        target
+    }
+
     /// Sends 25 ms packets at the configured cadence. A live source can catch up after a gap.
     fn stream(&mut self, pcm: &[u8], timestamp: i64, send_at: i64, cadence_us: i64) {
         for (i, chunk) in pcm.chunks(CHUNK_FRAMES * 4).enumerate() {
             self.advance_to(send_at + i as i64 * cadence_us);
-            let source = &mut self.connection.source;
-            let before = source.reducer.timeline.usage().allocated_frames;
-            self.connection
-                .peer
-                .send_chunk(timestamp + i as i64 * 25_000, chunk);
-            wait("the worker admits this chunk", || {
-                matches!(source.poll_inputs().unwrap(), PeriodInput::Ready { .. })
-                    && source.reducer.timeline.usage().allocated_frames > before
-            });
-            self.sent_frames += (chunk.len() / 4) as u64;
+            self.admit(chunk, timestamp + i as i64 * 25_000);
             self.render();
         }
         let deadline = timestamp + (pcm.len() / 4) as i64 * 1_000_000 / 48_000 + 1_000_000;

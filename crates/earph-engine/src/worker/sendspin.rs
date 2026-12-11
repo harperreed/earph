@@ -315,6 +315,8 @@ struct Held {
     offset: usize,
     /// Whether the scheduler decided to write the samples from `offset` on.
     scheduled: bool,
+    #[cfg(all(test, target_os = "linux"))]
+    last_wait: Option<super::sendspin_tests::AnchorWait>,
 }
 
 /// The flags that the worker handle shares with a source.
@@ -1471,6 +1473,16 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
                 .and(self.report_step.frames()),
         };
         let decision = self.scheduler.decide(facts).map_err(|_| SCHEDULE)?;
+        #[cfg(all(test, target_os = "linux"))]
+        if let Some(held) = self.held.as_mut() {
+            super::sendspin_tests::record_anchor(
+                &mut held.last_wait,
+                position.microseconds_floor(),
+                facts,
+                decision,
+                self.scheduler.snapshot().correction,
+            );
+        }
         if let Decision::Wait { until_us } = decision {
             // The wait ends one pad window before the target. Idle silence may use half of that window.
             // A smaller allowance starves the output: its draining delay then keeps the wait open.
@@ -1496,6 +1508,8 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
                     lease,
                     offset: 0,
                     scheduled: false,
+                    #[cfg(all(test, target_os = "linux"))]
+                    last_wait: None,
                 });
             }
             if self.held.as_ref().is_some_and(|held| held.scheduled) {

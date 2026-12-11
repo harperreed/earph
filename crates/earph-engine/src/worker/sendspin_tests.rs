@@ -2,6 +2,7 @@
 // ABOUTME: Runs in a child process so its private ALSA configuration reaches no other test.
 use super::sendspin::drift_fixture::{self, Scenario};
 use super::*;
+use crate::sendspin_schedule::{ChunkFacts, Correction, Decision};
 use earph_core::{control::*, ids::*, safety::*, sendspin_source::*};
 use earph_network::sendspin::*;
 use earph_sendspin::{
@@ -32,6 +33,51 @@ const PART_FRAMES: u64 = 9600;
 const PART_US: i64 = 200_000;
 const DEADLINE: Duration = Duration::from_secs(10);
 const CHILD_DEADLINE: Duration = Duration::from_secs(60);
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct AnchorWait {
+    facts: ChunkFacts,
+    until_us: i64,
+}
+
+#[derive(Debug)]
+struct LateAnchor {
+    server_us: i64,
+    wait: Option<AnchorWait>,
+    decision: ChunkFacts,
+    skipped_frames: u64,
+}
+
+/// Keep the first lost prefix in this isolated process. Print it after all audio has played.
+static FIRST_LATE_ANCHOR: std::sync::OnceLock<LateAnchor> = std::sync::OnceLock::new();
+
+pub(super) fn record_anchor(
+    wait: &mut Option<AnchorWait>,
+    server_us: i64,
+    facts: ChunkFacts,
+    decision: Decision,
+    correction: Correction,
+) {
+    let skipped_frames = match decision {
+        Decision::Wait { until_us } => {
+            *wait = Some(AnchorWait { facts, until_us });
+            return;
+        }
+        Decision::DropChunk => facts.frames,
+        Decision::Write { skip_frames, .. }
+            if skip_frames > 0 && correction == Correction::None =>
+        {
+            skip_frames
+        }
+        _ => return,
+    };
+    let _ = FIRST_LATE_ANCHOR.set(LateAnchor {
+        server_us,
+        wait: *wait,
+        decision: facts,
+        skipped_frames,
+    });
+}
 
 fn isolate(name: &str) -> Option<PathBuf> {
     if std::env::var("EARPH_SENDSPIN_WORKER_CHILD").as_deref() == Ok(name) {
@@ -1746,6 +1792,49 @@ fn a_failed_start_reports_one_closed_event_that_carries_its_error() {
 }
 
 #[test]
+fn a_worker_that_wakes_late_after_a_clear_records_the_wait_and_skips_only_expired_frames() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_worker_that_wakes_late_after_a_clear_records_the_wait_and_skips_only_expired_frames",
+    ) else {
+        return;
+    };
+    let mut settings = settings("capture");
+    settings.snapshot.gain_ramp_frames = 0;
+    let mut connection = drift_fixture::Connection::start(settings, false);
+    let mut media = connection.media();
+    let [first, second, ..] = parts();
+    let first = &first[..CHUNK_FRAMES * 4];
+    let second = &second[..CHUNK_FRAMES * 4];
+    media.burst(first, 150_000);
+    media.clear();
+    let target = media.wake_late(second, 150_000, 8_220);
+    let timing = connection.finish();
+    let capture = fs::read(directory.join("capture.pcm")).unwrap();
+    let (audible, silent) = without_silence(&capture);
+    assert_eq!(timing.dropped_frames, 395);
+    assert!(audible == [first, &second[395 * 4..]].concat());
+    assert_eq!(silent, silence(timing));
+    assert_eq!((timing.anchors, timing.underruns), (2, 0));
+    let late = FIRST_LATE_ANCHOR.get().expect("record the late anchor");
+    let AnchorWait {
+        facts: wait,
+        until_us,
+    } = late.wait.expect("the early chunk waited");
+    let write = late.decision;
+    let server_us = late.server_us;
+    assert_eq!(
+        (server_us, wait.target_us, write.target_us),
+        (target, target, target)
+    );
+    assert_eq!(wait.target_us - wait.now_us, 150_000);
+    assert_eq!(until_us, target - 5_000);
+    assert_eq!(write.now_us - target, 8_220);
+    assert_eq!(write.delay_frames, Some(0));
+    assert_eq!(write.mapping_revision, wait.mapping_revision);
+    assert_eq!(late.skipped_frames, timing.dropped_frames);
+}
+
+#[test]
 fn a_full_clear_discards_queued_audio_and_the_next_audio_anchors_again() {
     let Some(directory) = isolate(
         "worker::sendspin_tests::a_full_clear_discards_queued_audio_and_the_next_audio_anchors_again",
@@ -1779,17 +1868,20 @@ fn a_full_clear_discards_queued_audio_and_the_next_audio_anchors_again() {
     let restart = peer.server_now_us() + 150_000;
     let third_observation = play_section(&mut peer, restart, &third, 3 * PART_FRAMES);
     // Write after the last section so diagnostics cannot delay the next clear or first chunk.
-    for (name, pcm, (peer_lead_us, timing)) in [
-        ("first", &first, first_observation),
-        ("second", &second, second_observation),
-        ("third", &third, third_observation),
+    for (name, timestamp, pcm, (peer_lead_us, timing)) in [
+        ("first", start, &first, first_observation),
+        ("second", start + PART_US, &second, second_observation),
+        ("third", restart, &third, third_observation),
     ] {
         let first_marker = u16::from_le_bytes([pcm[0], pcm[1]]);
         eprintln!(
-            "section={name} first_marker={first_marker} peer_lead_us={peer_lead_us} \
+            "section={name} server_us={timestamp} first_marker={first_marker} peer_lead_us={peer_lead_us} \
              first_lead_us={:?} first_wait_us={:?} dropped_frames={}",
             timing.first_lead_us, timing.first_wait_us, timing.dropped_frames
         );
+    }
+    if let Some(late) = FIRST_LATE_ANCHOR.get() {
+        eprintln!("first late anchor {late:?}");
     }
     let streaming = bench.observed();
     assert_eq!(streaming.phase, SendspinTransportPhase::Streaming);
