@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# ABOUTME: Run a late first-packet scenario using the recorded paired Linux receiver fixture.
+# ABOUTME: Stage its importable setup inside an owned temporary workspace and reuse its container launcher.
+set -euo pipefail
+fixture=$(dirname "$(realpath "$0")")
+repo=$(git -C "$fixture" rev-parse --show-toplevel)
+base="$fixture/../paired-receivers-linux-20261211"
+if [[ -z ${EARPH_TEST_WORK_ROOT:-} || ! -f ${EARPH_TEST_WORK_ROOT%/*}/.earph-test-lease-v1 ]]; then
+    exec "$repo/scripts/test-workspace" -- "$fixture/replay" "$@"
+fi
+stage=$(mktemp -d "$EARPH_TEST_WORK_ROOT/paired-late.XXXXXXXX")
+# The recorded fixture runs at import. Preserve its recorded bytes and suppress only that final invocation.
+[[ $(tail -n 1 "$base/probe.py") == 'asyncio.run(run())' ]]
+head -n -1 "$base/probe.py" > "$stage/probe.py"
+cat "$fixture/scenario.py" >> "$stage/probe.py"
+cp "$base/replay" "$stage/replay"
+ln -s "$fixture/verify.rb" "$stage/verify.rb"
+export GIT_DIR=$(git -C "$repo" rev-parse --absolute-git-dir)
+export GIT_WORK_TREE="$repo"
+exec "$stage/replay" "$@"

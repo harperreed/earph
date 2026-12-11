@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-11",
+  "evidence_id": "paired-late-linux-20261211",
+  "scope": "scoped",
+  "status": "partial",
+  "scoped_result": "pass",
+  "requirement_ids": [
+    "SRC-03"
+  ],
+  "acceptance_ids": [
+    "AC-17"
+  ],
+  "scope_description": "Two authenticated Linux receivers on ALSA file devices experienced asymmetric first-packet delivery after a clear. Observed dropped-frame counters equaled the complete captured marker deficits, and both receivers played the next clear-delimited segment in full.",
+  "source_commit": "b03e3f83982055efacdb38540098bd1e72a0a853",
+  "source_dirty": true,
+  "source_inputs_sha256": "b6fe356f359f1ac5bc0e9b2c3b4f103002c671a781abc395b362f68f3cf308ed",
+  "dependency_lock_sha256": "361896bc40d42c56d31b6aad32729c536c3baa571a7f78eabcb8c2f6233718ae",
+  "checkout_matching_engine_source_inputs": "ad55b7c67d1be52a026527b74a4812e68861340f",
+  "product_sha256": {
+    "earph": "b9fb261b32417db9c80e3d8ce144d4264bbccb3361fb88aaf1e85dcd0b5dfb73",
+    "earph-engine": "2d9696fa30ded084f60459eafaaa9c6fb1d4fe063f7df3c0a363c1869dea62c5",
+    "sendspin_cli-000af31220693514": "c81c240022d8c8cd9cadb93419ce679900be25230615e7a0f9520bdb5d63d10d"
+  },
+  "container_image_id": "sha256:84c7fae6b256dcc56a350790e2a9715eefc7dad662a9d8e8a472363aa71ef18d",
+  "source_files": {
+    "docs/evidence/sendspin/paired-late-linux-20261211/scenario.py": "caff7279ca1817b544407d2c4939be5052bfe552fcd46b224fbca789860da67b",
+    "docs/evidence/sendspin/paired-late-linux-20261211/replay": "aa332f2e5bae249ca550e401e4257075c3a68a3904c81f17e97fa8238a547b9b",
+    "docs/evidence/sendspin/paired-late-linux-20261211/verify.rb": "d8bfc9eff6ccb0dfcd33f130371f7e57e60f3f1d1f0d0412cb1762afe75fca7f",
+    "docs/evidence/sendspin/paired-receivers-linux-20261211/probe.py": "a2c886f1a28789b87325cdfe5c62819824bab61062f506e38d861055928d5867",
+    "docs/evidence/sendspin/paired-receivers-linux-20261211/replay": "a9dcae8a6fea5e5cf14f08284542d9627060ed33dddcfd6fd7c0434eb81744bc",
+    "crates/earph-engine/tests/support/sendspin_player_server.py": "785ce47a97c4636757bc1f5d25792a66c78956febe9274826a31b822f394f660",
+    "crates/earph-network/tests/support/sendspin_peer.py": "5c6f6a2a0dd0662d7ff070f09bcf4b7217869043c5ee1284b35e3647efea7724",
+    "crates/earph-sendspin/tests/support/session_peer.py": "b22149a6aa28b28fab3089fe02e4d4af7f0f2f85a2306980a8ec23d6be919cb1",
+    "scripts/sendspin-loopback/peer-requirements.txt": "6bb674e597b3967d9b91de27763bf5b1551ded4995d160d1e9726b5cebbfedef",
+    "scripts/test-workspace": "61d4697de960ebc4d211f5f1d7d74188215a198a328af17cc520be1a6fe74ea6",
+    "scripts/test_workspace.py": "e3f0c5c9586ca533c551862285fbf8bbc7ea6936b506bcef451dab6861815397"
+  },
+  "trials": [
+    {
+      "path": "docs/evidence/sendspin/paired-late-linux-20261211/trial-1.jsonl",
+      "sha256": "3c7a0b86af6ebbb1b66a242a122f23e78dfb1e2a512e3ce5d9e716bac6007a81",
+      "b_first_packet_late_us": 44684,
+      "b_dropped_frames": 2473
+    },
+    {
+      "path": "docs/evidence/sendspin/paired-late-linux-20261211/trial-2.jsonl",
+      "sha256": "46d5a0f7be00dfb000d92c912bc42334f342d9af1d1abff43033cae1f987ea30",
+      "b_first_packet_late_us": 44641,
+      "b_dropped_frames": 2333
+    }
+  ],
+  "limitations": [
+    "Separate ALSA file outputs on the same host supply no calibrated presentation timestamp or independent device clocks.",
+    "The retained debug binaries report dirty build provenance. The recorded input digest matches the identified checkout."
+  ]
+}

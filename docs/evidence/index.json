@@ -1057,6 +1057,10 @@
       {
         "record": "docs/evidence/sendspin/paired-receivers-linux-20261211/clock-test.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/paired-late-linux-20261211/clock-test.json",
+        "scope": "scoped"
       }
     ],
     "SRC-04": [
@@ -4716,6 +4720,10 @@
       },
       {
         "record": "docs/evidence/sendspin/paired-receivers-linux-20261211/clock-test.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/sendspin/paired-late-linux-20261211/clock-test.json",
         "scope": "scoped"
       }
     ],
