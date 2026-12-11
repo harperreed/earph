@@ -123,7 +123,7 @@
   ],
   "artifacts": [
     {
-      "path": "verify",
+      "path": "verify.source",
       "bytes": 7948,
       "sha256": "58d66a473f4274e532dc2e9951cc3e2e240df95cf939ce471e0b7be64aa508ba"
     },

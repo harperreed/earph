@@ -51,7 +51,7 @@
       "bytes": 3934
     },
     {
-      "path": "verify",
+      "path": "verify.source",
       "sha256": "35863a45a7877ca3aad4d2e616693f5475290f825056a65a2286497bfafe61e4",
       "bytes": 8997
     }

@@ -42,6 +42,8 @@
   Keep the u64 little-endian length framing in [build provenance](build_support/provenance.rs).
   The harness and Engine have separate declared input sets in that shared helper.
   Update source-hash tools to read `HARNESS_INPUTS` there; preserve earlier tools with their original source evidence.
+  If a release record hashes a replay script, keep its recorded bytes as a non-executable `.source` file before editing the script.
+  Point the record at that file and check the verified counts with `release-gate`.
 
 - On the tested macOS 27.2.1 host, registrations sharing one callback and a null client context collide with HAL `nope`.
   Keep a unique owned context for each registration, including silent probes.

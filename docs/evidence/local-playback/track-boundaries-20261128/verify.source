@@ -1,0 +1,147 @@
+#!/usr/bin/env ruby
+# ABOUTME: Checks the packaged owner across a compatible pair and a changed-rate successor.
+# ABOUTME: Compares all captured PCM with continuous references and archived boundary windows.
+require 'json'
+require 'tmpdir'
+require 'digest'
+require 'open3'
+require 'time'
+File.umask(0077)
+abort 'usage: verify PACKAGED_BIN_DIR SERVICE_PLAYBACK_FIXTURE_DIR NEW_OUTPUT_DIR' unless ARGV.size == 3
+bin,fixtures,out=ARGV
+engine=File.realpath(File.join(bin,'earph-engine'))
+dir=File.expand_path(out)
+Dir.mkdir(dir,0700)
+fixtures=File.realpath(fixtures)
+digest=->(x){Digest::SHA256.hexdigest(x)}
+started=Time.now.utc.iso8601(6)
+archive_dir=File.expand_path('../ac10-linux-20261124',__dir__)
+record=JSON.parse(File.read(File.join(archive_dir,'gapless-comparison.json')))
+archive=File.binread(File.join(archive_dir,'boundary-captures.wav'))
+archive=archive.byteslice(archive.index('data')+8..)
+raise 'invalid archive length' unless archive.bytesize==1103*12
+record['fixture']['wave_sha256'].each do |name,sha|
+  raise name unless Digest::SHA256.file(File.join(fixtures,name)).hexdigest==sha
+end
+rows=record['cases'].map do |c|
+  name=c.fetch('mode')
+  refs=[1,2].map{|n|File.binread(File.join(fixtures,"#{name}-#{n}",'capture.pcm'))}
+  raise "#{name} split changed samples" unless refs[0] == refs[1]
+  raise "#{name} length" unless refs[0].bytesize == c['captured_frames_per_run']*6
+  raise "#{name} capture digest" unless digest.call(refs[0]) == c['unsplit_sha256']
+  c.fetch('windows').each do |window|
+    window['frames'].times do |i|
+      offset=6*(window['capture_first_frame']+i)
+      pair = refs.map { |ref| ref.byteslice(offset,6) }.join
+      archived = archive.byteslice(12*(window['archive_first_frame']+i),12)
+      raise "#{name} archive differs at frame #{offset/6}" unless pair == archived
+    end
+  end
+  { mode: name, captured_frames: refs[0].bytesize/6, tail_frames: c['tail_frames'],
+    capture_sha256: digest.call(refs[0]), archived_frames_compared: c['windows'].sum { |p| p['frames'] } }
+end
+bad=File.join(dir,'incompatible.wav')
+wrong=File.binread(File.join(fixtures,'second.wav'))
+raise unless wrong.byteslice(24,8).unpack('V2')==[48000,288000]
+wrong[24,8]=[44100,264600].pack('V2')
+File.binwrite(bad,wrong)
+capture=File.join(dir,'captured.raw')
+endpoint="ep_boundary_#{digest.call(dir)[0,16]}"
+config=File.join(dir,'alsa.conf')
+File.write(config,"pcm.null { type null }\npcm.#{endpoint} { type file slave.pcm null file #{capture.dump} format raw }\n")
+Dir.mktmpdir('ep-boundary-') do |runtime|
+  env={'HOME'=>dir,'XDG_RUNTIME_DIR'=>runtime,'XDG_CONFIG_HOME'=>dir,'XDG_DATA_HOME'=>dir,'ALSA_CONFIG_PATH'=>config}
+  socket = File.join(runtime,'owner')
+  pid = Process.spawn(env,engine,'owner','--runtime',socket,out:File.join(dir,'owner.log'),err:File.join(dir,'owner.err'),in:File::NULL)
+  until_ready = lambda do |&test|
+    until_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)+15
+    loop do
+      break if test.call
+      raise "owner request timed out" if Process.clock_gettime(Process::CLOCK_MONOTONIC)>until_time
+      sleep 0.02
+    end
+  end
+  sequence = 0
+  request = lambda do |payload,basis={},expect='applied'|
+    sequence += 1
+    wire = JSON.generate({schema_version:1,request_id:"boundary-#{sequence}",zone_id:'main',payload:payload}.merge(basis))
+    receipt = nil
+    until_ready.call do
+      stdout,stderr,status = Open3.capture3(env,engine,'request','--runtime',socket,stdin_data:wire)
+      raise "owner returned #{stdout} #{stderr}" if stdout.empty? || !status.success?
+      receipt = JSON.parse(stdout).fetch('receipt')
+      receipt['status']!='accepted' || expect=='accepted'
+    end
+    raise "#{payload[:method]}: #{receipt}" unless receipt['status']==expect
+    receipt
+  end
+  value = ->(receipt){receipt.fetch('result').fetch('value')}
+  state = ->{value.call(request.call({method:'state.get'}))}
+  change = lambda do |payload,expect='applied',session=nil|
+    s = state.call
+    request.call(payload,{owner_id:s.fetch('owner_id'),session_id:session || s['session_id'],expected_revision:s.fetch('revision')},expect)
+  end
+  begin
+    until_ready.call { File.exist?(File.join(socket,'endpoint.json')) }
+    output = { backend: 'alsa', route: 'system', endpoint: endpoint, device_id: 'file',
+      profile_id: 'test', period_frames: 64, buffer_frames: 256, volume_mode: 'software',
+      fidelity: 'compatible_conversion' }
+    change.call({method:'output.select',output:output})
+    change.call({method:'output.consent',device_id:'file',profile_id:'test'})
+    stdout,err,status=Open3.capture3(env,engine,'import-fir','--runtime',socket,File.join(fixtures,'convolution-1','fir.wav'))
+    raise err unless status.success?
+    asset=JSON.parse(stdout).fetch('asset')
+    queue=->{value.call(request.call({method:'queue.get',offset:0,limit:64})).fetch('entries')}
+    change.call({method:'queue.append',path:File.join(fixtures,'first.wav')})
+    change.call({method:'queue.select',id:queue.call.first.fetch('id')})
+    change.call({method:'queue.append',path:File.join(fixtures,'second.wav')})
+    change.call({method:'sessions.start',source:'local_file',device_id:'file',seekable:true,takeover:false},'accepted','boundary')
+    until_ready.call{state.call['transport']=='buffering'}
+    port={domain:'pcm',sample_rate_hz:48000,channels:'stereo',precision:'float64',max_quantum_frames:64}
+    ids=%w[input delay gain output]
+    kinds=[{kind:'input'},{kind:'convolution',asset:asset},{kind:'gain',gain_linear:1.0},{kind:'output'}]
+    nodes = ids.zip(kinds).map { |id,kind| {id: id, kind: kind, format: port} }
+    edges = ids.each_cons(2).map { |a,b| {from: a, from_port: 0, to: b, to_port: 0} }
+    graph = { schema_version: 1, nodes: nodes, edges: edges, output: 'output' }
+    ready=value.call(change.call({method:'graph.prepare',graph:graph,processing:{kind:'float64',quantization:'round_ties_away_saturate_no_dither'}}))
+    preview=ready.fetch('preview')
+    change.call({method:'graph.commit',token:ready['token'],graph_hash:preview.fetch('graph_hash')})
+    change.call({method:'queue.append',path:bad})
+    change.call({method:'mute.set',muted:false})
+    until_ready.call{ %w[idle failed].include?(state.call['transport']) }
+    final=state.call
+    entries=queue.call
+    ref=File.binread(File.join(fixtures,'convolution-1','capture.pcm'))
+    actual=File.binread(capture)
+    raise "output: #{actual.bytesize} vs #{ref.bytesize} #{digest.call(actual)}" unless ref==actual
+    expected_error='FIDELITY_POLICY_CONFLICT'
+    raise final.inspect unless final.values_at('transport','error','muted','output_consented')==['failed',expected_error,true,false]
+    statuses=entries.map{|entry|entry.fetch('status')}
+    raise statuses.inspect unless statuses.map{|entry|entry.fetch('state')}==%w[ready ready failed] && statuses.last['code']==expected_error
+    raise 'incorrect graph tail length' unless preview['tail_frames']==258
+    result = {
+      started_at: started, finished_at: Time.now.utc.iso8601(6), compatible: rows,
+      next_wav_sha256: digest.call(wrong),
+      fir_wav_sha256: Digest::SHA256.file(File.join(fixtures,'convolution-1','fir.wav')).hexdigest,
+      graph_sha256: preview.fetch('graph_hash'), reported_tail_frames: preview.fetch('tail_frames'),
+      capture_frames: actual.bytesize/6, capture_sha256: digest.call(actual), differing_bytes: 0,
+      transport: final.fetch('transport'), error: final.fetch('error'), muted: final.fetch('muted'),
+      output_consented: final.fetch('output_consented'), entries: statuses
+    }
+    puts JSON.pretty_generate(result)
+    File.write(File.join(dir,'results.json'),JSON.pretty_generate(result)+"\n")
+  ensure
+    begin
+      change.call({method:'owner.shutdown'})
+    rescue StandardError
+      begin
+        Process.kill('TERM',pid)
+      rescue Errno::ESRCH
+        # This child exited before it advertised its control socket.
+      end
+      raise
+    ensure
+      Process.wait(pid)
+    end
+  end
+end

@@ -60,7 +60,7 @@
       "sha256": "a45e709489a15689fb9a355fbcac0510185282bca3e0770f54cabbe338eb050e"
     },
     {
-      "path": "qualify.py",
+      "path": "qualify.py.source",
       "bytes": 6210,
       "sha256": "79ed43d6500d2ed2a0198bd8de73a7363619e80210e61790ea869bb025c447d4"
     }

@@ -43,7 +43,7 @@
   "observed_result": "The supported graph returned all 128 mono samples exactly. Five invalid graphs returned stable errors with zero output bytes. Every input stayed intact. Nine canonical command, profile, package and owner tests passed on the identical source.",
   "artifacts": [
     {
-      "path": "verify-graphs.py",
+      "path": "verify-graphs.py.source",
       "sha256": "a945a7be4365fd8e965c74fd9ea6704989422d6f71cff1daceb0cef01dfc568a",
       "bytes": 3277
     },

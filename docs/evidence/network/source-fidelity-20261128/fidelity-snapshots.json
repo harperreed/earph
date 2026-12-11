@@ -76,7 +76,7 @@
       "sha256": "b725aed1dae54d9659863ca041c359ec0866901f5759eb21af2e42f165baa0c9"
     },
     {
-      "path": "verify-offline.py",
+      "path": "verify-offline.py.source",
       "bytes": 2447,
       "sha256": "f2558336db6915569a797f647d22db7a5a92f118bca41c1ff4b23f96789922f4"
     }

@@ -72,7 +72,7 @@
       "sha256": "9e622cffeacc403a28d850529b24d640e5400ebc7844ceb5d002131479f44626"
     },
     {
-      "path": "measure.mjs",
+      "path": "measure.mjs.source",
       "bytes": 14673,
       "sha256": "7ed358710cb3968144ea4fa71824f6c893ef809f74313a669d8a9e25c5204c67"
     }
