@@ -387,14 +387,33 @@ fn parts() -> [Vec<u8>; 4] {
     };
     [part(0), part(1), part(2), part(3)]
 }
+/// Report both little-endian channel words at the first missing, added or altered stereo frame.
+fn first_stereo_difference(expected: &[u8], captured: &[u8]) -> String {
+    let (expected, _) = expected.as_chunks::<4>();
+    let (captured, _) = captured.as_chunks::<4>();
+    let index = expected
+        .iter()
+        .zip(captured)
+        .position(|(a, b)| a != b)
+        .unwrap_or(expected.len().min(captured.len()));
+    let words = |&[a, b, c, d]: &[u8; 4]| [u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d])];
+    format!(
+        "first differing stereo frame {index}: expected {:?}, captured {:?}",
+        expected.get(index).map(words),
+        captured.get(index).map(words),
+    )
+}
 /// Asserts that the capture is exactly these parts plus the silence that the final timing counts.
 fn assert_capture(capture: &[u8], parts: &[&[u8]], timing: SendspinTiming) {
     let (audible, silent) = without_silence(capture);
+    let expected = parts.concat();
     assert!(
-        audible == parts.concat(),
-        "captured {} audible bytes; expected {}",
+        audible == expected,
+        "captured {} audible bytes; expected {}; {}; dropped_frames={}",
         audible.len(),
-        parts.concat().len()
+        expected.len(),
+        first_stereo_difference(&expected, &audible),
+        timing.dropped_frames
     );
     assert_eq!(silent, silence(timing));
     assert_eq!(timing.dropped_frames, 0);
@@ -1736,13 +1755,18 @@ fn a_full_clear_discards_queued_audio_and_the_next_audio_anchors_again() {
     let bench = unity_bench();
     let mut peer = streaming_peer(&bench);
     let [first, cleared, second, third] = parts();
+    let play_section = |peer: &mut peer::PlayerPeer, timestamp, pcm: &[u8], sent| {
+        let peer_lead_us = timestamp - peer.server_now_us();
+        stream(peer, &bench, timestamp, pcm, sent);
+        (peer_lead_us, bench.observed().timing)
+    };
     let start = peer.server_now_us() + 100_000;
-    stream(&mut peer, &bench, start, &first, PART_FRAMES);
-    assert_eq!(bench.observed().timing.anchors, 1);
+    let first_observation = play_section(&mut peer, start, &first, PART_FRAMES);
+    assert_eq!(first_observation.1.anchors, 1);
     // These timestamps continue the first part. Only the clear makes this audio anchor again.
     peer.clear_stream(None);
-    stream(&mut peer, &bench, start + PART_US, &second, 2 * PART_FRAMES);
-    let timing = bench.observed().timing;
+    let second_observation = play_section(&mut peer, start + PART_US, &second, 2 * PART_FRAMES);
+    let timing = second_observation.1;
     assert!(timing.anchored);
     assert_eq!(timing.anchors, 2, "audio after a full clear anchors again");
     // This audio is due in three seconds, so it is still queued when the clear arrives.
@@ -1753,7 +1777,20 @@ fn a_full_clear_discards_queued_audio_and_the_next_audio_anchors_again() {
     }
     peer.clear_stream(None);
     let restart = peer.server_now_us() + 150_000;
-    stream(&mut peer, &bench, restart, &third, 3 * PART_FRAMES);
+    let third_observation = play_section(&mut peer, restart, &third, 3 * PART_FRAMES);
+    // Write after the last section so diagnostics cannot delay the next clear or first chunk.
+    for (name, pcm, (peer_lead_us, timing)) in [
+        ("first", &first, first_observation),
+        ("second", &second, second_observation),
+        ("third", &third, third_observation),
+    ] {
+        let first_marker = u16::from_le_bytes([pcm[0], pcm[1]]);
+        eprintln!(
+            "section={name} first_marker={first_marker} peer_lead_us={peer_lead_us} \
+             first_lead_us={:?} first_wait_us={:?} dropped_frames={}",
+            timing.first_lead_us, timing.first_wait_us, timing.dropped_frames
+        );
+    }
     let streaming = bench.observed();
     assert_eq!(streaming.phase, SendspinTransportPhase::Streaming);
     assert_eq!(streaming.timing.anchors, 3);

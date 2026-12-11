@@ -29,8 +29,9 @@ fn until(gui: &mut GuiController, predicate: impl Fn(&GuiController) -> bool) {
         }
         assert!(
             Instant::now() < deadline,
-            "live profile workflow timed out: {:?}; {:?}",
+            "live profile workflow timed out: {:?}; uncertain {:?}; {:?}",
             gui.error(),
+            uncertain_receipts(gui),
             gui.state()
         );
         thread::sleep(Duration::from_millis(2));

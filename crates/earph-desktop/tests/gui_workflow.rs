@@ -6,7 +6,7 @@ mod receipt_fixture;
 use common::*;
 use earph_core::control::Command;
 use earph_desktop::{
-    Presentation, Request,
+    Presentation, Reply, ReplyStatus, Request,
     gui::{GuiController, UiIntent},
 };
 use std::{
@@ -319,19 +319,21 @@ fn complete_queue_pages_publish_all_stable_entries_from_the_real_owner() {
     let owner = Owner::start();
     for index in 0..70 {
         let state = owner.state();
-        owner
-            .client()
-            .request(
-                &Request::mutation(
-                    earph_core::ids::RequestId::new(unique()).unwrap(),
-                    &state,
-                    Command::QueueAppend {
-                        path: format!("/page-{index}.wav"),
-                    },
-                )
-                .unwrap(),
-            )
-            .unwrap();
+        let request = Request::mutation(
+            earph_core::ids::RequestId::new(unique()).unwrap(),
+            &state,
+            Command::QueueAppend {
+                path: format!("/page-{index}.wav"),
+            },
+        )
+        .unwrap();
+        let result = owner.client().request(&request);
+        assert!(
+            matches!(&result, Ok(Reply::Receipt(receipt)) if receipt.status == ReplyStatus::Applied),
+            "queue fixture append {index} at revision {} ({}): {result:?}",
+            state.revision,
+            request.envelope().request_id.as_str()
+        );
     }
     let mut gui = attached(&owner.runtime);
     assert_eq!(gui.queue().unwrap().total, 70);
