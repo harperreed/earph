@@ -26,3 +26,14 @@ split-debuginfo = "unpacked"
 [profile.dev.package.sha2]
 # An owner hashes its own executable before device discovery. Unoptimized, that costs seconds per start.
 opt-level = 3
+
+# The receiver authenticates artwork and audio on the same socket reader.
+# Optimize the Noise transport and its pinned cipher primitives in development builds.
+[profile.dev.package.snow]
+opt-level = 3
+
+[profile.dev.package."chacha20:0.9.1"]
+opt-level = 3
+
+[profile.dev.package.poly1305]
+opt-level = 3
