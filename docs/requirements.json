@@ -1102,7 +1102,8 @@
         "evidence/sendspin/latency-profiles-linux-20261128.json",
         "evidence/dsp/ac32-macos-20261128/endurance.json",
         "evidence/dsp/linux-active-fir-control-20261208/performance.json",
-        "evidence/dsp/linux-active-fir-endurance-20261208/endurance.json"
+        "evidence/dsp/linux-active-fir-endurance-20261208/endurance.json",
+        "evidence/dsp/linux-listening-mode-samples-20261211/performance.json"
       ]
     },
     {
@@ -3007,7 +3008,8 @@
         "evidence/dsp/ac32-linux-20261126/profile-memory-admission.json",
         "evidence/dsp/ac32-macos-20261128/endurance.json",
         "evidence/dsp/linux-active-fir-control-20261208/performance.json",
-        "evidence/dsp/linux-active-fir-endurance-20261208/endurance.json"
+        "evidence/dsp/linux-active-fir-endurance-20261208/endurance.json",
+        "evidence/dsp/linux-listening-mode-samples-20261211/performance.json"
       ],
       "requirement_ids": [
         "DSP-08",

@@ -1747,6 +1747,10 @@
       {
         "record": "docs/evidence/dsp/linux-active-fir-endurance-20261208/endurance.json",
         "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/linux-listening-mode-samples-20261211/performance.json",
+        "scope": "scoped"
       }
     ],
     "SAFE-01": [
@@ -5052,6 +5056,10 @@
       },
       {
         "record": "docs/evidence/dsp/linux-active-fir-endurance-20261208/endurance.json",
+        "scope": "scoped"
+      },
+      {
+        "record": "docs/evidence/dsp/linux-listening-mode-samples-20261211/performance.json",
         "scope": "scoped"
       }
     ],

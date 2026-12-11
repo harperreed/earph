@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-11",
+  "evidence_id": "linux-listening-mode-samples-20261211",
+  "requirement_ids": [
+    "DSP-08"
+  ],
+  "acceptance_ids": [
+    "AC-32"
+  ],
+  "status": "partial",
+  "scoped_result": "pass",
+  "scope": "scoped",
+  "build": {
+    "engine_sha256": "a28e07c3cd36bdf55292f09097d0da061e79edbbb9f97dc1384f35f66e9acf7b",
+    "provenance": {
+      "schema_version": 1,
+      "state": "available",
+      "unavailable_reason": null,
+      "record": {
+        "producer": "engine_package",
+        "input_set_version": 1,
+        "commit": {
+          "value": "ad55b7c67d1be52a026527b74a4812e68861340f",
+          "unavailable_reason": null
+        },
+        "source_dirty": {
+          "value": true,
+          "unavailable_reason": null
+        },
+        "dependency_lock_sha256": "361896bc40d42c56d31b6aad32729c536c3baa571a7f78eabcb8c2f6233718ae",
+        "source_inputs_sha256": "b6fe356f359f1ac5bc0e9b2c3b4f103002c671a781abc395b362f68f3cf308ed",
+        "compiler": {
+          "value": {
+            "major": 1,
+            "minor": 98,
+            "patch": 1,
+            "channel": "stable",
+            "commit": {
+              "value": "48a229ceaefd4985c50990b14116b6d856af0985",
+              "unavailable_reason": null
+            }
+          },
+          "unavailable_reason": null
+        },
+        "target": {
+          "value": "x86_64-unknown-linux-gnu",
+          "unavailable_reason": null
+        },
+        "cargo_profile_class": {
+          "value": "debug",
+          "unavailable_reason": null
+        }
+      }
+    }
+  },
+  "fixture": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "input_frames": 1025,
+    "input_representation": "signed 24-bit little-endian",
+    "source_sha256": "80c53d7977f51d6a99a6c4bc79276f806ba4fe9c738f6f180effc24bf917532a",
+    "fir_representation": "IEEE Float64, 3 taps per channel",
+    "fir_sha256": "88faa0e14139aafc9cbc8798918440294eb3d1ddb0864faab714091df6bc8122",
+    "fir_delay_frames": 256,
+    "max_preparation_bytes": 268435456,
+    "max_resident_bytes": 268435456,
+    "expected_output_frames": 1283,
+    "expected_output_sha256": "659df325c7f625df72ac8d270ea450a738b27cee005b079be5507a982205a4ae"
+  },
+  "trials": [
+    {
+      "mode": "quality_focused",
+      "max_graph_latency_frames": 1024,
+      "graph_latency_frames": 256,
+      "graph_quantum_frames": 64,
+      "alsa_period_frames": 64,
+      "alsa_buffer_frames": 4096,
+      "applied_muted": true,
+      "consent_at_application": false,
+      "source_gain_db": -40.0,
+      "capture_member": "quality_focused-4096/output.pcm",
+      "frames": 1283,
+      "differing_samples": 0,
+      "capture_sha256": "659df325c7f625df72ac8d270ea450a738b27cee005b079be5507a982205a4ae"
+    },
+    {
+      "mode": "balanced",
+      "max_graph_latency_frames": 512,
+      "graph_latency_frames": 256,
+      "graph_quantum_frames": 64,
+      "alsa_period_frames": 64,
+      "alsa_buffer_frames": 4096,
+      "applied_muted": true,
+      "consent_at_application": false,
+      "source_gain_db": -40.0,
+      "capture_member": "balanced-4096/output.pcm",
+      "frames": 1283,
+      "differing_samples": 0,
+      "capture_sha256": "659df325c7f625df72ac8d270ea450a738b27cee005b079be5507a982205a4ae"
+    },
+    {
+      "mode": "low_latency",
+      "max_graph_latency_frames": 256,
+      "graph_latency_frames": 256,
+      "graph_quantum_frames": 64,
+      "alsa_period_frames": 64,
+      "alsa_buffer_frames": 4096,
+      "applied_muted": true,
+      "consent_at_application": false,
+      "source_gain_db": -40.0,
+      "capture_member": "low_latency-4096/output.pcm",
+      "frames": 1283,
+      "differing_samples": 0,
+      "capture_sha256": "659df325c7f625df72ac8d270ea450a738b27cee005b079be5507a982205a4ae"
+    },
+    {
+      "mode": "low_latency",
+      "max_graph_latency_frames": 256,
+      "graph_latency_frames": 256,
+      "graph_quantum_frames": 64,
+      "alsa_period_frames": 64,
+      "alsa_buffer_frames": 256,
+      "applied_muted": true,
+      "consent_at_application": false,
+      "source_gain_db": -40.0,
+      "capture_member": "low_latency-256/output.pcm",
+      "frames": 1283,
+      "differing_samples": 0,
+      "capture_sha256": "659df325c7f625df72ac8d270ea450a738b27cee005b079be5507a982205a4ae"
+    }
+  ],
+  "captures_archive_sha256": "4d0f7d48fa8326fc454ef2b0561c2ec628ca321b518e57985c96ff0664d502f9",
+  "remaining": [
+    "Low Latency retained a manually selected 4096-frame buffer. A fresh owner accepted 256 frames on the same ALSA file configuration with identical audio. The profile graph ceiling applies to graph delay.",
+    "The runs did not measure elapsed physical latency, sustained performance, or hardware output."
+  ],
+  "scope_description": "Each saved latency profile rendered the same generated stereo source through the same three-tap stereo FIR. The ALSA file PCM used a private null slave."
+}
