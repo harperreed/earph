@@ -1704,7 +1704,7 @@ impl Pump {
         let server_now = observation
             .and_then(|c| c.snapshot.estimate)
             .and_then(|e| e.server_time_at(now.microseconds()).ok());
-        let display = self.display.advance(server_now);
+        let display = self.display.tick(server_now);
         {
             let mut state = self.shared.lock();
             state.observation.clock = observation;

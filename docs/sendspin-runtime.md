@@ -424,6 +424,8 @@ The player advances the reported position at the supplied speed. Zero speed hold
 The player requests one 256 × 256 PNG album image through `client/state`. Only in-band transfers supply artwork.
 The cover read includes a 96 × 96 thumbnail. Set `include_detail` to true for a detail PNG when its encoded pixels fit within 256 KiB.
 Earph strips source image metadata before publishing the cover.
+The socket reader assembles the image. A decoder owned by the connection prepares its pixels while the reader continues receiving audio.
+A newer image or clear supersedes unfinished artwork.
 Earph ignores artwork URLs. The playback roles grant no access to local files.
 The local controller reads the current track from `state.get`.
 It reads the current cover with `sources.sendspin.cover`, the cover ID, and the observed owner, session and revision.

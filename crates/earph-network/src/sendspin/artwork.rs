@@ -20,7 +20,10 @@ const DECODE_PEAK: usize =
 const ENCODE_PEAK: usize =
     DISPLAY_SIDE as usize * DISPLAY_SIDE as usize * 4 + TrackCover::MAX_DETAIL_BYTES + 64 * 1024;
 const _: () = assert!(ENCODE_PEAK <= DECODE_PEAK);
-/// Charge the transfer workspace and the current, scheduled and last published covers.
+// While decode runs, the next transfer shares the scheduled cover's slot.
+// A replacement header drops that slot before allocating its new transfer.
+const _: () = assert!(MAX_IMAGE <= COVER_TEXT_BYTES);
+/// Charge one decode workspace and the current, scheduled and last published covers.
 pub const MEMORY_BYTES: usize = DECODE_PEAK + 3 * COVER_TEXT_BYTES + 32 * 1024;
 
 /// The one display format that this player requests and accepts.
@@ -38,16 +41,17 @@ struct Transfer {
     data: Option<Vec<u8>>,
 }
 
-struct Display {
-    at: i64,
-    cover: Option<Arc<TrackCover>>,
+enum Pending {
+    Encoded(i64, Vec<u8>),
+    Decoding(i64),
+    Ready(i64, Option<Arc<TrackCover>>),
 }
 
 #[derive(Default)]
 pub struct ArtworkReceiver {
     active: bool,
     transfer: Option<Transfer>,
-    pending: Option<Display>,
+    pending: Option<Pending>,
     displayed: Option<Arc<TrackCover>>,
 }
 
@@ -77,6 +81,15 @@ impl ArtworkReceiver {
     }
 
     pub fn receive(&mut self, id: u8, body: &[u8]) -> Result<(), ArtworkError> {
+        self.receive_record(id, body)?;
+        if let Some(bytes) = self.take_encoded() {
+            self.finish_decode(decode(bytes));
+        }
+        Ok(())
+    }
+
+    /// The socket reader handles framing here and delegates completed images to its worker.
+    pub(super) fn receive_record(&mut self, id: u8, body: &[u8]) -> Result<(), ArtworkError> {
         if !self.active || id != CHANNEL || body.len() >= MAX_MESSAGE {
             return Err(ArtworkError);
         }
@@ -90,7 +103,7 @@ impl ArtworkReceiver {
                 let size = u32::from_be_bytes(header[8..].try_into().unwrap()) as usize;
                 self.pending = None;
                 if size == 0 {
-                    self.pending = Some(Display { at, cover: None });
+                    self.pending = Some(Pending::Ready(at, None));
                 } else {
                     self.transfer = Some(Transfer {
                         at,
@@ -110,10 +123,9 @@ impl ArtworkReceiver {
                 }
                 if transfer.remaining == 0 {
                     let transfer = self.transfer.take().unwrap();
-                    let cover = transfer.data.and_then(decode).map(Arc::new);
-                    self.pending = Some(Display {
-                        at: transfer.at,
-                        cover,
+                    self.pending = Some(match transfer.data {
+                        Some(data) => Pending::Encoded(transfer.at, data),
+                        None => Pending::Ready(transfer.at, None),
                     });
                 }
             }
@@ -122,13 +134,27 @@ impl ArtworkReceiver {
         Ok(())
     }
 
+    pub(super) fn take_encoded(&mut self) -> Option<Vec<u8>> {
+        let Some(Pending::Encoded(at, bytes)) = &mut self.pending else {
+            return None;
+        };
+        let bytes = std::mem::take(bytes);
+        self.pending = Some(Pending::Decoding(*at));
+        Some(bytes)
+    }
+
+    pub(super) fn finish_decode(&mut self, cover: Option<TrackCover>) {
+        // Only one job runs. A newer header, abort or role end has replaced this slot.
+        if let Some(Pending::Decoding(at)) = self.pending {
+            self.pending = Some(Pending::Ready(at, cover.map(Arc::new)));
+        }
+    }
+
     pub fn advance(&mut self, server_now_us: i64) {
-        if self
-            .pending
-            .as_ref()
-            .is_some_and(|image| image.at <= server_now_us)
+        if matches!(&self.pending, Some(Pending::Ready(at, _)) if *at <= server_now_us)
+            && let Some(Pending::Ready(_, cover)) = self.pending.take()
         {
-            self.displayed = self.pending.take().and_then(|image| image.cover);
+            self.displayed = cover;
         }
     }
 
@@ -137,7 +163,7 @@ impl ArtworkReceiver {
     }
 }
 
-fn decode(bytes: Vec<u8>) -> Option<TrackCover> {
+pub(super) fn decode(bytes: Vec<u8>) -> Option<TrackCover> {
     let mut reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Png);
     let mut limits = Limits::default();
     limits.max_image_width = Some(DISPLAY_SIDE);

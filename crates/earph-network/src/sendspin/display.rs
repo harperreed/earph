@@ -1,17 +1,62 @@
 // ABOUTME: Applies authenticated track and artwork updates for the active display roles.
 // ABOUTME: Drops withdrawn roles and publishes only the current display across the worker boundary.
-use crate::sendspin::{DriverError, artwork::ArtworkReceiver};
+use crate::sendspin::{
+    DriverError,
+    artwork::{self, ArtworkReceiver},
+};
 use earph_core::{queue::TrackCover, sendspin_control::SendspinNowPlaying};
 use earph_sendspin::{
     message::{Complete, Envelope},
     metadata::{MetadataUpdate, TrackTimeline},
 };
-use std::sync::Arc;
+use std::{
+    sync::{Arc, mpsc},
+    thread,
+};
 
 #[derive(Default)]
 pub(super) struct Receiver {
     metadata: Option<TrackTimeline>,
     artwork: Option<ArtworkReceiver>,
+    decoder: Option<Decoder>,
+}
+/// Owns one decode at a time for the connection, including across role changes.
+struct Decoder {
+    requests: Option<mpsc::SyncSender<Vec<u8>>>,
+    results: mpsc::Receiver<Option<TrackCover>>,
+    thread: Option<thread::JoinHandle<()>>,
+    busy: bool,
+}
+impl Decoder {
+    fn start(
+        decode: impl Fn(Vec<u8>) -> Option<TrackCover> + Send + 'static,
+    ) -> std::io::Result<Self> {
+        let (requests, jobs) = mpsc::sync_channel(1);
+        let (completed, results) = mpsc::sync_channel(1);
+        let thread = thread::Builder::new()
+            .name("earph-cover".into())
+            .spawn(move || {
+                while let Ok(bytes) = jobs.recv() {
+                    if completed.send(decode(bytes)).is_err() {
+                        break;
+                    }
+                }
+            })?;
+        Ok(Self {
+            requests: Some(requests),
+            results,
+            thread: Some(thread),
+            busy: false,
+        })
+    }
+}
+impl Drop for Decoder {
+    fn drop(&mut self) {
+        self.requests.take();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
 }
 #[derive(Clone, Default)]
 pub struct Display {
@@ -45,7 +90,7 @@ impl Receiver {
         if (8..=11).contains(&message.id) {
             if let Some(artwork) = self.artwork.as_mut() {
                 artwork
-                    .receive(message.id, &message.body)
+                    .receive_record(message.id, &message.body)
                     .map_err(|_| DriverError::Protocol)?;
             }
             return Ok(true);
@@ -84,6 +129,56 @@ impl Receiver {
         }
         Ok(handled)
     }
+    /// Poll outside the shared observation lock. A dead decoder retires only its image.
+    pub fn tick(&mut self, now: Option<i64>) -> Display {
+        self.poll_decode();
+        self.advance(now)
+    }
+
+    fn poll_decode(&mut self) {
+        if let Some(decoder) = &mut self.decoder
+            && decoder.busy
+        {
+            let cover = match decoder.results.try_recv() {
+                Ok(cover) => {
+                    decoder.busy = false;
+                    cover
+                }
+                Err(mpsc::TryRecvError::Empty) => return,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.decoder = None;
+                    None
+                }
+            };
+            if let Some(artwork) = &mut self.artwork {
+                artwork.finish_decode(cover);
+            }
+        }
+
+        let Some(artwork) = &mut self.artwork else {
+            return;
+        };
+        let Some(bytes) = artwork.take_encoded() else {
+            return;
+        };
+        if self.decoder.is_none() {
+            self.decoder = Decoder::start(artwork::decode).ok();
+        }
+        if let Some(decoder) = &mut self.decoder
+            && decoder
+                .requests
+                .as_ref()
+                .expect("a live decoder owns its sender")
+                .try_send(bytes)
+                .is_ok()
+        {
+            decoder.busy = true;
+        } else {
+            self.decoder = None;
+            artwork.finish_decode(None);
+        }
+    }
+
     pub fn advance(&mut self, now: Option<i64>) -> Display {
         if let Some(timeline) = self.metadata.as_mut() {
             timeline.advance(now);
@@ -104,3 +199,7 @@ impl Receiver {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "display_tests.rs"]
+mod tests;

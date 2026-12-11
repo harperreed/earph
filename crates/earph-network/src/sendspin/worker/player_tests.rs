@@ -291,6 +291,78 @@ mod player_tests {
         assert_eq!(p.events(events), Err(DriverError::Protocol));
     }
     #[test]
+    fn authenticated_pcm_reaches_the_player_while_an_album_is_still_decoding() {
+        use crate::sendspin::artwork;
+        let (mut p, mut peer) = pump();
+        let (display, starts, release) = display::Receiver::gated();
+        p.display = display;
+        let proposal = peer
+            .send_json(
+                &mut p.session,
+                "server/activate",
+                json!({"activities":["playback"],"active_roles":["player@v1","artwork@v1"]}),
+                7,
+            )
+            .unwrap();
+        let id = fixture::admission(&proposal);
+        p.events(proposal).unwrap();
+        p.admission.take();
+        let events = p.session.admit(id, true, 8).unwrap();
+        p.events(events).unwrap();
+        let start = peer.send_json_fragmented(&mut p.session, "stream/start",
+            json!({"server_transmitted":6000,"player":{"codec":"pcm","sample_rate":48000,"channels":2,"bit_depth":16},
+                   "artwork":artwork::channel_state()}), 9, 100).unwrap();
+        p.events(start).unwrap();
+        let send = |p: &mut Pump, peer: &mut fixture::Peer, plain: &[u8]| {
+            let encrypted = peer.encrypt(plain);
+            let events = p
+                .session
+                .receive(TransportKind::Binary, &encrypted, fixture::stamp_ms(10))
+                .unwrap();
+            p.events(events).unwrap();
+        };
+        let png = include_bytes!("../../../tests/fixtures/sendspin-album-256.png");
+        send(
+            &mut p,
+            &mut peer,
+            &[
+                &[8, 2][..],
+                &0_i64.to_be_bytes(),
+                &(png.len() as u32).to_be_bytes(),
+            ]
+            .concat(),
+        );
+        for part in png.chunks(96) {
+            send(&mut p, &mut peer, &[&[8, 0][..], part].concat());
+        }
+        p.sync_clock().unwrap();
+        starts.recv_timeout(Duration::from_secs(5)).unwrap();
+        let samples = [1, 0, 2, 0];
+        send(
+            &mut p,
+            &mut peer,
+            &[
+                &[4][..],
+                &7000_i64.to_be_bytes(),
+                &0_u32.to_be_bytes(),
+                &samples,
+            ]
+            .concat(),
+        );
+        let observer = SendspinObserver {
+            shared: p.shared.clone(),
+        };
+        let mut received = Vec::new();
+        while let Some(lease) = observer.next_event() {
+            if let Some(PlayerEvent::Audio { frame, .. }) = lease.player_event() {
+                received.extend_from_slice(frame.payload);
+            }
+        }
+        assert_eq!(received, samples);
+        release.send(()).unwrap();
+    }
+
+    #[test]
     fn inactive_role_discards_audio_without_inspecting_its_payload() {
         let (mut p, mut peer) = pump();
         let events = peer
