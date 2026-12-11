@@ -1738,9 +1738,22 @@ impl Pump {
             .map_err(|_| DriverError::Clock)?;
         Ok(mapping)
     }
+    /// A queued availability message has no timestamp. A newer estimate for the
+    /// same connection can carry it while the original estimate is still usable.
+    fn declaration_mapping(&self, submitted: UsableMapping) -> Result<UsableMapping, DriverError> {
+        let current = self.player_mapping()?;
+        if submitted.mapping_revision() > current.mapping_revision() {
+            return Err(DriverError::Clock);
+        }
+        let now = self.clock.domain.sample()?.microseconds();
+        submitted
+            .map_client_time(now, now, current.binding())
+            .map_err(|_| DriverError::Clock)?;
+        Ok(current)
+    }
     fn send_player_state(&mut self, update: StateUpdate) -> Result<(), DriverError> {
-        self.player_mapping()?;
-        check_player_state(&self.shared.lock(), update.generation, update.mapping)?;
+        let current = self.declaration_mapping(update.mapping)?;
+        check_player_state(&self.shared.lock(), update.generation, current)?;
         // An earlier state still waits for its flush. The producer declares again after it.
         if self.player_state.is_some() || !self.session.probe_write_ready() {
             return self.shared.publish(SessionEvent::Unsent(update.message()));
@@ -1758,8 +1771,8 @@ impl Pump {
     }
     fn check_pending_player_state(&self) -> Result<(), DriverError> {
         if let Some(update) = self.player_state {
-            self.player_mapping()?;
-            check_player_state(&self.shared.lock(), update.generation, update.mapping)?;
+            let current = self.declaration_mapping(update.mapping)?;
+            check_player_state(&self.shared.lock(), update.generation, current)?;
         }
         Ok(())
     }
@@ -1767,9 +1780,9 @@ impl Pump {
         if !self.session.application_pending()
             && let Some(update) = self.player_state.take()
         {
-            self.player_mapping()?;
+            let current = self.declaration_mapping(update.mapping)?;
             let mut s = self.shared.lock();
-            check_player_state(&s, update.generation, update.mapping)?;
+            check_player_state(&s, update.generation, current)?;
             let player = s
                 .observation
                 .player

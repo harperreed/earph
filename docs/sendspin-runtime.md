@@ -147,6 +147,9 @@ Transport and service deadline diagnostics retain their existing worker-relative
 `Observation.clock` copies the bound mapping snapshot, revision, age, status, and diagnostics.
 Debug output omits mapping estimates and authenticated identity bytes.
 A mapped snapshot grants neither player availability nor output readiness.
+An availability declaration has no playback timestamp. If its clock estimate improves while the declaration waits to flush,
+the receiver uses the current estimate for the same connection and clock domain. Both estimates must still be usable.
+The activation and playback authority must remain valid through the final write.
 Errors and Debug output omit URLs, identities, pins, credentials, tokens, and raw messages.
 
 The default ceilings are 8192 endpoint bytes, eight pins, and one socket.

@@ -774,6 +774,85 @@ mod player_flush_tests {
             });
     }
     #[test]
+    fn a_queued_availability_survives_clock_refinement_on_its_connection() {
+        let (mut pump, mut peer) = pump();
+        activate(&mut pump, &mut peer);
+        let first = mapping(&mut pump, &mut peer);
+        let shared = pump.shared.clone();
+        let handle = SendspinHandle {
+            shared: shared.clone(),
+        };
+        let state = PlayerState::new(0, 100, 50).unwrap();
+        handle.try_player_state(1, first, state, true).unwrap();
+
+        // The fixture starts a fresh clock burst every 100 ms.
+        std::thread::sleep(Duration::from_millis(100));
+        let refined = mapping(&mut pump, &mut peer);
+        assert_eq!(refined.binding(), first.binding());
+        assert!(refined.mapping_revision() > first.mapping_revision());
+        assert_eq!(
+            handle.try_player_state(1, first, state, true),
+            Err(DriverError::Clock)
+        );
+
+        let (Command::PlayerState(update), _credit) = shared.pop_command().unwrap() else {
+            panic!("expected the admitted availability declaration");
+        };
+        pump.send_player_state(update).unwrap();
+        pump.check_pending_player_state().unwrap();
+        assert!(!shared.lock().observation.player.unwrap().state_sent);
+        while let Some(write) = pump
+            .session
+            .next_write(pump.clock.domain.milliseconds())
+            .unwrap()
+        {
+            peer.read(&write.bytes);
+            let events = pump
+                .session
+                .complete_write(
+                    write.id,
+                    WriteResult::Complete,
+                    pump.clock.domain.milliseconds(),
+                )
+                .unwrap();
+            pump.events(events).unwrap();
+            pump.player_state_written().unwrap();
+        }
+        let player = shared.lock().observation.player.unwrap();
+        assert!(player.state_sent && player.available);
+    }
+
+    #[test]
+    fn an_expired_declaration_cannot_borrow_a_fresh_clock_estimate() {
+        let (mut pump, mut peer) = pump();
+        pump.clock = ClockDriver::new(ClockConfiguration {
+            domain: pump.clock.domain.clone(),
+            policy: earph_sendspin::timing::TimePolicy::new(1000, 100_000, 80_000).unwrap(),
+        });
+        activate(&mut pump, &mut peer);
+        let first = mapping(&mut pump, &mut peer);
+        let shared = pump.shared.clone();
+        let handle = SendspinHandle {
+            shared: shared.clone(),
+        };
+        handle
+            .try_player_state(1, first, PlayerState::new(0, 100, 50).unwrap(), true)
+            .unwrap();
+
+        std::thread::sleep(Duration::from_millis(100));
+        let refined = mapping(&mut pump, &mut peer);
+        let now = pump.clock.domain.sample().unwrap().microseconds();
+        assert!(first.expires_at_us() < now && now <= refined.expires_at_us());
+        assert_eq!(refined.binding(), first.binding());
+        let (Command::PlayerState(update), _credit) = shared.pop_command().unwrap() else {
+            panic!("expected the admitted availability declaration");
+        };
+        assert_eq!(pump.send_player_state(update), Err(DriverError::Clock));
+        assert!(!pump.session.application_pending());
+        assert!(!shared.lock().observation.player.unwrap().state_sent);
+    }
+
+    #[test]
     fn a_locally_cancelled_state_write_preserves_its_termination_reason() {
         let (mut pump, mut peer) = pump();
         activate(&mut pump, &mut peer);
