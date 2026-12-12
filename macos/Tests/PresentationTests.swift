@@ -298,12 +298,15 @@ struct PresentationTests {
         let device = try closed("DEVICE_UNAVAILABLE")
         precondition(device.serverJoinStatus?.contains("DEVICE_UNAVAILABLE") == true)
         precondition(device.serverJoinStatus?.contains("Output") == true)
+        precondition(device.serverOutputFailed)
         let refusal = try closed("AUTH_DENIED", end: "\"upgrade_refused\"", number: "403")
         precondition(refusal.serverJoinStatus?.contains("HTTP 403") == true)
         let output = try closed("DEVICE_UNAVAILABLE", stage: "\"output_prepare\"")
         precondition(output.serverJoinStatus?.contains("Reconnect it or choose a different output") == true)
+        precondition(output.serverOutputFailed)
         let timeout = try closed("DEVICE_UNAVAILABLE", stage: "\"credential_load_timeout\"")
         precondition(timeout.serverJoinStatus?.contains("Reading the saved pairing timed out") == true)
+        precondition(!timeout.serverOutputFailed)
         let replaced = try NativeSnapshot(json: """
         {"version":1,"flags":{"connected":true},"state":{"transport":"failed","sendspin_retry_ready":true}}
         """)
@@ -311,7 +314,7 @@ struct PresentationTests {
         let unrelated = try NativeSnapshot(json: """
         {"version":1,"flags":{"connected":true},"state":{"transport":"failed","error":"DEVICE_UNAVAILABLE"}}
         """)
-        precondition(unrelated.serverJoinStatus == nil)
+        precondition(unrelated.serverJoinStatus == nil && !unrelated.serverOutputFailed)
     }
     static func localSeekControls() throws {
         func snapshot(_ bounds: String) throws -> NativeSnapshot {

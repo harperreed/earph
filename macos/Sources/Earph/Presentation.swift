@@ -285,6 +285,14 @@ struct NativeSnapshot: Sendable {
             && state["session_id"] == .null
             && (state["sendspin_playback"]["phase"].string == "closed" || state["sendspin_retry_ready"].bool)
     }
+    var serverOutputFailed: Bool {
+        guard serverPlaybackFailed else { return false }
+        switch state["sendspin_playback"]["failure_stage"].string {
+        case "output_prepare": return true
+        case "credential_load", "credential_load_timeout": return false
+        default: return state["error"].string == "DEVICE_UNAVAILABLE"
+        }
+    }
     private var serverJoinReceipt: JSONValue? {
         guard flag("connected"),
               let receipt = root["receipts"].array.last(where: { $0["method"].string == "sources.sendspin.start" }),
@@ -325,7 +333,7 @@ struct NativeSnapshot: Sendable {
                 case "connect_failed", "lost", "deadline", "peer_closed":
                     message = "The connection to Music Assistant ended. Check that the server is reachable and try again."
                 default:
-                    message = code == "DEVICE_UNAVAILABLE"
+                    message = serverOutputFailed
                         ? "Earph couldn’t start playback. Check the selected device in Output, then try again."
                         : "Earph couldn’t start Music Assistant playback."
                 }

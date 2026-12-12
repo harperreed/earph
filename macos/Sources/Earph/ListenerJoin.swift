@@ -270,8 +270,7 @@ struct ListenerJoin {
                 }
         }
         let expectedOutput = start.state["output"]
-        let outputFailed = start.serverPlaybackFailed && start.state["error"].string == "DEVICE_UNAVAILABLE"
-        let mustChoose = outputFailed || (expectedOutput != .null
+        let mustChoose = start.serverOutputFailed || (expectedOutput != .null
             && (!Self.sameOutput(expectedOutput, current.state["output"]) || !available(current)))
         if mustChoose || !available(current) || !current.state["output_consented"].bool {
             let currentChoices = Set(current.root["receipts"].array.compactMap { $0["request_id"].string })
