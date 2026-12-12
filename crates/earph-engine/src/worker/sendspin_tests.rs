@@ -2806,6 +2806,39 @@ fn an_alsa_buffer_longer_than_the_declared_lead_refuses_the_start() {
     assert_eq!(bench.retire(), Some(DriverError::Cancelled));
 }
 
+#[test]
+fn a_live_clear_preserves_only_accepted_samples_and_places_the_replacement_at_its_target() {
+    let Some(directory) = isolate(
+        "worker::sendspin_tests::a_live_clear_preserves_only_accepted_samples_and_places_the_replacement_at_its_target",
+    ) else {
+        return;
+    };
+    REPORTED_DELAY_EXTRA.store(1, Ordering::Release);
+    let samples = long_pattern(32 * CHUNK_FRAMES);
+    let (old, replacement) = samples.split_at(24 * CHUNK_FRAMES * 4);
+    let mut connection = drift_fixture::Connection::start(clocked_settings(20), false);
+    let (accepted, target) = connection.media().cut_live(old, replacement);
+    let timing = connection.finish();
+    assert_eq!(
+        (timing.anchors, timing.dropped_frames, timing.underruns),
+        (2, 0, 0)
+    );
+
+    let capture = fs::read(directory.join("capture.pcm")).unwrap();
+    let first = capture
+        .chunks_exact(4)
+        .position(|frame| frame != [0; 4])
+        .unwrap();
+    let end = (first + accepted) * 4;
+    let new_start = target * 4;
+    let new_end = new_start + replacement.len();
+    assert!(end < new_start);
+    assert!(capture[first * 4..end] == old[..accepted * 4]);
+    assert!(capture[end..new_start].iter().all(|&byte| byte == 0));
+    assert!(&capture[new_start..new_end] == replacement);
+    assert!(capture[new_end..].iter().all(|&byte| byte == 0));
+}
+
 /// The longest admitted buffer holds as much audio as the declared lead time.
 /// A server owes a head start of the declared minimum buffer, which is 50 ms longer.
 #[test]

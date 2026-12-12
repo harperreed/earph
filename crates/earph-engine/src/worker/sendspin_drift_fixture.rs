@@ -315,6 +315,48 @@ impl<'a> Media<'a> {
         self.instant(first)
     }
 
+    /// Cut a live stream with both a partially written packet and whole packets still queued.
+    pub(in crate::worker) fn cut_live(&mut self, old: &[u8], replacement: &[u8]) -> (usize, usize) {
+        const LEAD_US: i64 = 200_000;
+        let start = self.now;
+        for (index, packet) in old.chunks_exact(CHUNK_FRAMES * 4).enumerate() {
+            let send_at = start + index as i64 * 25_000;
+            self.advance_to(send_at);
+            self.admit(packet, send_at + LEAD_US);
+            self.render();
+        }
+        let before = self.now;
+        let accepted = loop {
+            self.idle(Duration::from_micros(250));
+            let state = self.observed();
+            let padding = state.timing.idle_silence_frames + state.timing.inserted_silence_frames;
+            let accepted = state.submitted_frames - padding;
+            if !accepted.is_multiple_of(CHUNK_FRAMES as u64) {
+                break accepted;
+            }
+            assert!(
+                self.now - before < 25_000,
+                "expected a partially written packet"
+            );
+        };
+        assert!(self.sent_frames - accepted > CHUNK_FRAMES as u64);
+        let cursor = self
+            .connection
+            .source
+            .progress()
+            .unwrap()
+            .restart_cursor
+            .unwrap();
+        self.clear();
+        assert!(self.observed().timing.clear_held_frames.unwrap() > 0);
+        // Only the accepted prefix survives the clear in the fixture's frame accounting.
+        self.sent_frames = accepted;
+        self.stream(replacement, self.now + LEAD_US, self.now, 25_000);
+        self.idle(Duration::from_millis(225));
+        let replacement_frame = cursor + (LEAD_US as u64 * 48_000 / 1_000_000);
+        (accepted as usize, replacement_frame as usize)
+    }
+
     pub(in crate::worker) fn live(&mut self, pcm: &[u8], timestamp: i64) -> i64 {
         self.stream(pcm, timestamp, timestamp - 300_000, 25_000);
         timestamp + (pcm.len() / 4) as i64 * 1_000_000 / 48_000
