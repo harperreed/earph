@@ -170,6 +170,7 @@ impl Owner {
     pub fn client(&self) -> OwnerClient {
         OwnerClient::attach(self.runtime.to_str().unwrap().to_owned()).unwrap()
     }
+    #[track_caller]
     pub fn state(&self) -> StateView {
         let Reply::Receipt(receipt) = self.client().request(&query(Command::State)).unwrap() else {
             panic!("state receipt")

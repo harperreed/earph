@@ -35,6 +35,7 @@ impl Controller {
         self.next.set(next + 1);
         format!("acceptance-{}-{next}", std::process::id())
     }
+    #[track_caller]
     fn send(&self, document: &Value) -> Value {
         let mut input = serde_json::to_vec(document).unwrap();
         input.push(b'\n');
@@ -51,11 +52,14 @@ impl Controller {
         written.unwrap();
         assert!(
             !output.stdout.is_empty(),
-            "client returned no reply: {}",
+            "client returned no reply for {} (request {}): {}",
+            document["payload"]["method"],
+            document["request_id"],
             String::from_utf8_lossy(&output.stderr)
         );
         serde_json::from_slice(&output.stdout).unwrap()
     }
+    #[track_caller]
     fn query(&self, payload: Value) -> Value {
         let reply = self.send(&json!({
             "schema_version":1,"request_id":self.id(),"zone_id":"main",
@@ -64,9 +68,11 @@ impl Controller {
         assert_eq!(reply["receipt"]["status"], "applied", "{reply}");
         reply["receipt"]["result"]["value"].clone()
     }
+    #[track_caller]
     fn state(&self) -> Value {
         self.query(json!({"method":"state.get"}))
     }
+    #[track_caller]
     fn document(&self, payload: Value, session: Option<&str>) -> Value {
         let state = self.state();
         json!({"schema_version":1,"request_id":self.id(),"zone_id":"main",
@@ -74,11 +80,13 @@ impl Controller {
             "session_id":session.map_or_else(||state["session_id"].clone(),Value::from),
             "expected_revision":state["revision"],"payload":payload})
     }
+    #[track_caller]
     fn apply(&self, payload: Value) -> Value {
         let reply = self.send(&self.document(payload, None));
         assert_eq!(reply["receipt"]["status"], "applied", "{reply}");
         reply
     }
+    #[track_caller]
     fn wait(&self, predicate: impl Fn(&Value) -> bool) -> Value {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
@@ -93,11 +101,13 @@ impl Controller {
             std::thread::sleep(Duration::from_millis(5));
         }
     }
+    #[track_caller]
     fn settled(&self, document: &Value) -> Value {
         let reply = self.terminal(document);
         assert_eq!(reply["receipt"]["status"], "applied", "{reply}");
         reply
     }
+    #[track_caller]
     fn terminal(&self, document: &Value) -> Value {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {

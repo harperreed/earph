@@ -54,6 +54,7 @@ fn retained_seek(gui: &GuiController) -> Option<(&QueueEntryId, LocalSeekPositio
         })
 }
 
+#[track_caller]
 fn edit(gui: &mut GuiController, command: Command) {
     until(gui, |g| g.control_edit_available() && !g.busy());
     gui.handle(UiIntent::ControlEdit {
