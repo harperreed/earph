@@ -316,7 +316,11 @@ impl<'a> Media<'a> {
     }
 
     /// Cut a live stream with both a partially written packet and whole packets still queued.
-    pub(in crate::worker) fn cut_live(&mut self, old: &[u8], replacement: &[u8]) -> (usize, usize) {
+    pub(in crate::worker) fn cut_live(
+        &mut self,
+        old: &[u8],
+        replacement: &[u8],
+    ) -> (std::ops::Range<usize>, usize) {
         const LEAD_US: i64 = 200_000;
         let start = self.now;
         for (index, packet) in old.chunks_exact(CHUNK_FRAMES * 4).enumerate() {
@@ -347,6 +351,8 @@ impl<'a> Media<'a> {
             .unwrap()
             .restart_cursor
             .unwrap();
+        let elapsed_us = u64::try_from(self.now - (start + LEAD_US)).unwrap();
+        let first_frame = cursor - elapsed_us * 48_000 / 1_000_000;
         self.clear();
         assert!(self.observed().timing.clear_held_frames.unwrap() > 0);
         // Only the accepted prefix survives the clear in the fixture's frame accounting.
@@ -354,7 +360,10 @@ impl<'a> Media<'a> {
         self.stream(replacement, self.now + LEAD_US, self.now, 25_000);
         self.idle(Duration::from_millis(225));
         let replacement_frame = cursor + (LEAD_US as u64 * 48_000 / 1_000_000);
-        (accepted as usize, replacement_frame as usize)
+        (
+            first_frame as usize..(first_frame + accepted) as usize,
+            replacement_frame as usize,
+        )
     }
 
     pub(in crate::worker) fn live(&mut self, pcm: &[u8], timestamp: i64) -> i64 {

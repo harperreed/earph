@@ -2825,15 +2825,13 @@ fn a_live_clear_preserves_only_accepted_samples_and_places_the_replacement_at_it
     );
 
     let capture = fs::read(directory.join("capture.pcm")).unwrap();
-    let first = capture
-        .chunks_exact(4)
-        .position(|frame| frame != [0; 4])
-        .unwrap();
-    let end = (first + accepted) * 4;
+    let first = accepted.start * 4;
+    let end = accepted.end * 4;
     let new_start = target * 4;
     let new_end = new_start + replacement.len();
     assert!(end < new_start);
-    assert!(capture[first * 4..end] == old[..accepted * 4]);
+    assert!(capture[..first].iter().all(|&byte| byte == 0));
+    assert!(capture[first..end] == old[..accepted.len() * 4]);
     assert!(capture[end..new_start].iter().all(|&byte| byte == 0));
     assert!(&capture[new_start..new_end] == replacement);
     assert!(capture[new_end..].iter().all(|&byte| byte == 0));
