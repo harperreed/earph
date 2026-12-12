@@ -323,7 +323,9 @@ impl<'a> Media<'a> {
     ) -> (std::ops::Range<usize>, usize) {
         const LEAD_US: i64 = 200_000;
         let start = self.now;
-        for (index, packet) in old.chunks_exact(CHUNK_FRAMES * 4).enumerate() {
+        let (packets, remainder) = old.as_chunks::<{ CHUNK_FRAMES * 4 }>();
+        assert!(remainder.is_empty());
+        for (index, packet) in packets.iter().enumerate() {
             let send_at = start + index as i64 * 25_000;
             self.advance_to(send_at);
             self.admit(packet, send_at + LEAD_US);
