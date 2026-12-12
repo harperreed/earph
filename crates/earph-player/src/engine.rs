@@ -221,8 +221,12 @@ impl Engine {
         player.volume = state["software_gain_db"]
             .as_f64()
             .map_or(0, |db| (8.0 + db / 4.0).round().clamp(0.0, 8.0) as u8);
-        player.engine_status = Some(if player.uncertain_add.is_some() {
-            "Earph couldn’t confirm the add.".to_owned()
+        let status = if player.uncertain_add.is_some() {
+            snapshot["bridge_error"]
+                .as_str()
+                .or_else(|| snapshot["observation_error"].as_str())
+                .or_else(|| snapshot["error"].as_str())
+                .unwrap_or("Earph couldn’t confirm the add.")
         } else {
             [
                 "bridge_error",
@@ -233,8 +237,8 @@ impl Engine {
             .iter()
             .find_map(|key| snapshot[*key].as_str())
             .unwrap_or("Connecting to engine")
-            .to_owned()
-        });
+        };
+        player.engine_status = Some(status.to_owned());
         self.snapshot = snapshot;
         if discover_when_ready && let Err(error) = self.discover_outputs() {
             player.output_setup.notice = error;
@@ -564,6 +568,40 @@ fn entries(snapshot: &Value) -> &[Value] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_unconfirmed_add_preserves_specific_controller_errors_and_its_retry() {
+        let mut engine = Engine {
+            actions: None,
+            finished: mpsc::channel().1,
+            latest: Default::default(),
+            snapshot: Value::Null,
+        };
+        let mut player = Player::empty();
+        let snapshot = json!({
+            "state":{"owner_id":"owner"}, "flags":{"attached":true},
+            "receipts":[{"method":"queue.append","presentation":"uncertain","request_id":"file",
+                         "owner_changed":false,"in_flight":false}],
+        });
+        for (key, message) in [
+            (
+                "observation_error",
+                "The queue changed while reading its pages",
+            ),
+            ("error", "Couldn’t change output"),
+            ("bridge_error", "Engine controller exited"),
+        ] {
+            let mut observation = snapshot.clone();
+            if key == "observation_error" {
+                observation["error"] = json!("Request Uncertain; inspect its retained receipt");
+            }
+            observation[key] = json!(message);
+            *engine.latest.lock().unwrap() = Some(Ok(observation));
+            assert!(engine.observe(&mut player));
+            assert_eq!(player.engine_status.as_deref(), Some(message));
+            assert_eq!(player.uncertain_add.as_deref(), Some("file"));
+        }
+    }
+
     #[test]
     fn retry_only_submits_the_rendered_unconfirmed_add() {
         let (actions, requests) = mpsc::sync_channel(1);
