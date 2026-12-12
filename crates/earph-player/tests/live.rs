@@ -193,3 +193,41 @@ fn switch_while_playing(cx: &mut TestAppContext) {
     cx.update(|window, _| window.remove_window());
     cx.run_until_parked();
 }
+
+#[gpui::test]
+#[ignore = "needs the private owner and lost append reply from scripts/check --engine"]
+fn retry_original_add_restores_volume(cx: &mut TestAppContext) {
+    cx.update(|cx| assets::load_fonts(cx).unwrap());
+    let options = Options {
+        runtime: Some(std::env::var("EARPH_TEST_RUNTIME").unwrap()),
+        ..Default::default()
+    };
+    let (view, cx) =
+        cx.add_window_view(|window, cx| PlayerView::new(Player::empty(), options, window, cx));
+    wait(&view, cx, |p| {
+        p.queue_edit_available && p.output_setup.approved
+    });
+    let file = std::env::var_os("EARPH_TEST_APPEND").unwrap().into();
+    view.update(cx, |view, cx| view.drop_path(file, cx));
+    wait(&view, cx, |p| p.uncertain_add.is_some());
+    let volume = cx.debug_bounds("volume").unwrap();
+    let first_segment = gpui::point(volume.left() + gpui::px(2.), volume.center().y);
+    cx.simulate_click(first_segment, Modifiers::default());
+    wait(&view, cx, |p| {
+        p.engine_status
+            .as_deref()
+            .is_some_and(|s| s.contains("before changing volume"))
+    });
+    assert!(!view.read_with(cx, |v, _| v.player.queue_edit_available));
+    click(cx, "retry-original-add");
+    wait(&view, cx, |p| p.queue_edit_available);
+    cx.simulate_click(first_segment, Modifiers::default());
+    wait(&view, cx, |p| {
+        p.observed_output
+            .as_deref()
+            .is_some_and(|s| s.contains("-28.0 dB"))
+    });
+    drop(view);
+    cx.update(|window, _| window.remove_window());
+    cx.run_until_parked();
+}

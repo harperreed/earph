@@ -2086,3 +2086,39 @@ fn gpui_switches_to_headphones_connected_during_playback() {
     assert!(headphones.0 < 0, "No resumed music reached the headphones");
     assert_eq!(headphones.1, 0, "Switching outputs replayed the intro");
 }
+
+#[test]
+#[ignore = "cross-workspace GPUI test; run the player check with --engine"]
+fn gpui_recovers_volume_after_a_lost_queue_append_reply() {
+    let playback = Playback::new(true);
+    let proxy = common::proxy::Proxy::drop_first_append(playback.owner.runtime.clone());
+    let file = playback.gui.queue().unwrap().entries[0].path.clone();
+    let test =
+        std::env::var_os("EARPH_PLAYER_LIVE_TEST").expect("Run player scripts/check --engine");
+    let status = std::process::Command::new(test)
+        .env("EARPH_TEST_RUNTIME", &proxy.runtime)
+        .env("EARPH_TEST_APPEND", file)
+        .env(
+            "EARPH_PLAYER_BRIDGE",
+            env!("CARGO_BIN_EXE_earph-player-bridge"),
+        )
+        .args([
+            "--ignored",
+            "--exact",
+            "retry_original_add_restores_volume",
+            "--nocapture",
+        ])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let frames = proxy.frames.lock().unwrap();
+    let appends: Vec<_> = frames
+        .iter()
+        .filter(|frame| {
+            serde_json::from_slice::<serde_json::Value>(frame).unwrap()["payload"]["method"]
+                == "queue.append"
+        })
+        .collect();
+    assert_eq!(appends.len(), 2);
+    assert_eq!(appends[0], appends[1]);
+}

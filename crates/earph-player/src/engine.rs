@@ -11,6 +11,21 @@ use std::{
     time::Duration,
 };
 
+fn uncertain_add(snapshot: &Value) -> Option<&str> {
+    if snapshot["flags"]["attached"] != true || !snapshot["state"]["owner_id"].is_string() {
+        return None;
+    }
+    snapshot["receipts"].as_array()?.iter().find(|r| {
+        matches!(
+            r["method"].as_str(),
+            Some("queue.append" | "queue.append_directory")
+        ) && r["presentation"] == "uncertain"
+            && r["owner_changed"] == false
+            && r["in_flight"] == false
+    })?["request_id"]
+        .as_str()
+}
+
 fn initial_request(
     attach: Option<String>,
     runtime: Option<PathBuf>,
@@ -160,6 +175,7 @@ impl Engine {
             .collect();
         player.current = current.or_else(|| (!player.queue.is_empty()).then_some(0));
         player.engine_context = Some(self_context(&snapshot));
+        player.uncertain_add = uncertain_add(&snapshot).map(str::to_owned);
         player.queue_edit_available = snapshot["flags"]["queue_edit_available"] == true;
         player.position_known = state["playback"]["audible_entry_id"].is_string()
             && state["playback"]["audible_entry_id"] == state["active_entry_id"]
@@ -205,7 +221,9 @@ impl Engine {
         player.volume = state["software_gain_db"]
             .as_f64()
             .map_or(0, |db| (8.0 + db / 4.0).round().clamp(0.0, 8.0) as u8);
-        player.engine_status = Some(
+        player.engine_status = Some(if player.uncertain_add.is_some() {
+            "Earph couldn’t confirm the add.".to_owned()
+        } else {
             [
                 "bridge_error",
                 "error",
@@ -215,8 +233,8 @@ impl Engine {
             .iter()
             .find_map(|key| snapshot[*key].as_str())
             .unwrap_or("Connecting to engine")
-            .to_owned(),
-        );
+            .to_owned()
+        });
         self.snapshot = snapshot;
         if discover_when_ready && let Err(error) = self.discover_outputs() {
             player.output_setup.notice = error;
@@ -345,6 +363,13 @@ impl Engine {
             "command":{"method":if directory {"queue.append_directory"} else {"queue.append"},"path":path}}))
     }
 
+    pub(crate) fn retry_add(&self, id: &str) -> Result<(), String> {
+        if uncertain_add(&self.snapshot) != Some(id) {
+            return Err("This add request is no longer available to retry.".into());
+        }
+        self.send(json!({"kind":"reconcile","request_id":id}))
+    }
+
     pub fn discover_outputs(&self) -> Result<(), String> {
         self.send(json!({"kind":"discover", "backend":native_backend(), "endpoint":null}))
     }
@@ -414,6 +439,7 @@ impl Engine {
             Action::PlayTrack(i) => play(Some(i)),
             Action::Next => play(player.current.and_then(|i| i.checked_add(1))),
             Action::Previous => play(player.current.map(|i|i.saturating_sub(1))),
+            Action::SetVolume(_) if player.uncertain_add.is_some() => Err("Retry the unconfirmed add before changing volume.".into()),
             Action::SetVolume(segment) => self.send(json!({"kind":"set_volume","basis_token":token,"millidecibels":(i32::from(segment)-8)*4000,"ramp_frames":960})),
             _=>return None,
         })
@@ -538,6 +564,38 @@ fn entries(snapshot: &Value) -> &[Value] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn retry_only_submits_the_rendered_unconfirmed_add() {
+        let (actions, requests) = mpsc::sync_channel(1);
+        let mut engine = Engine {
+            actions: Some(actions),
+            finished: mpsc::channel().1,
+            latest: Default::default(),
+            snapshot: json!({
+                "flags":{"attached":true,"connected":false}, "state":{"owner_id":"owner"},
+                "receipts":[{"method":"queue.append_directory","presentation":"uncertain",
+                    "request_id":"album","owner_changed":false,"in_flight":false}]
+            }),
+        };
+        engine.retry_add("album").unwrap();
+        assert_eq!(
+            requests.try_recv().unwrap(),
+            json!({"version":1,"kind":"reconcile","request_id":"album"})
+        );
+        for (field, changed) in [
+            ("request_id", json!("later")),
+            ("method", json!("volume.set_guarded")),
+            ("owner_changed", json!(true)),
+            ("in_flight", json!(true)),
+            ("presentation", json!("applied")),
+        ] {
+            let saved = std::mem::replace(&mut engine.snapshot["receipts"][0][field], changed);
+            assert!(engine.retry_add("album").is_err());
+            assert!(requests.try_recv().is_err());
+            engine.snapshot["receipts"][0][field] = saved;
+        }
+    }
+
     #[test]
     fn a_terminal_transport_cannot_present_the_last_pcm_backend_as_open() {
         let state: Value = serde_json::from_str(include_str!(

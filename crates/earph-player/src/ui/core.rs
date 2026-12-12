@@ -205,7 +205,37 @@ fn display(
         .pb(px(8.0))
         .child(track_row(player, theme, art))
         .map(|view| match &player.engine_status {
-            Some(status) => view.child(div().text_sm().child(status.clone())),
+            Some(status) => view.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .gap(px(3.0))
+                    .child(div().text_sm().child(status.clone()))
+                    .when_some(player.uncertain_add.clone(), |row, id| {
+                        row.child(
+                            div()
+                                .id("retry-original-add")
+                                .debug_selector(|| "retry-original-add".into())
+                                .border_1()
+                                .border_color(theme.display_idle)
+                                .rounded(px(3.0))
+                                .px(px(6.0))
+                                .cursor_pointer()
+                                .child("Retry add")
+                                .on_click(cx.listener(move |view, _, _, cx| {
+                                    cx.stop_propagation();
+                                    view.input_error = None;
+                                    if let Some(engine) = &view.engine
+                                        && let Err(error) = engine.retry_add(&id)
+                                    {
+                                        view.show_error(error);
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                    }),
+            ),
             None => view.child(signal_strip(player, theme, cx)),
         })
         .child(if player.engine_context.is_some() {
