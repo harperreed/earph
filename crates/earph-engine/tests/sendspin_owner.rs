@@ -1824,21 +1824,46 @@ mod linux {
         let bench = Bench::gated(true);
         let mut peer = bench.connect("player-1");
         bench.stream(&mut peer);
-        // These chunks are due after the takeover. A stream that kept its timeline would play them.
-        let due = peer.server_now_us() + 1_000_000;
+
+        let implicit = bench.start_local("local-1", false);
+        assert_eq!(implicit["error"]["code"], "SOURCE_BUSY", "{implicit}");
+        let state = bench.state();
+        assert_eq!(state["source"], "sendspin");
+        assert_eq!(state["transport"], "playing");
+        let initial_lead = state["sendspin_playback"]["timing"]["first_lead_us"]
+            .as_i64()
+            .expect("the playing stream has an initial lead");
+
+        // Leave time to observe the queued marker and obtain the takeover receipt.
+        let due = peer.server_now_us() + 4_000_000;
         let retired = retired_pattern(19200);
         for (index, chunk) in retired.chunks(CHUNK_FRAMES * 4).enumerate() {
             peer.send_chunk(due + index as i64 * 25_000, chunk);
             let paced = Instant::now() + Duration::from_millis(5);
             peer.serve_until("chunk pacing", || Instant::now() >= paced);
         }
-        assert_eq!(bench.state()["transport"], "playing");
-
-        let implicit = bench.start_local("local-1", false);
-        assert_eq!(implicit["error"]["code"], "SOURCE_BUSY", "{implicit}");
-        assert_eq!(bench.state()["source"], "sendspin");
+        bench.serve(
+            &mut peer,
+            "the scheduler is waiting for the outgoing marker",
+            |bench| {
+                let state = bench.state();
+                let timing = &state["sendspin_playback"]["timing"];
+                timing["anchored"] == false
+                    && timing["first_lead_us"]
+                        .as_i64()
+                        .is_some_and(|us| us > initial_lead)
+            },
+        );
         let explicit = bench.start_local("local-1", true);
         assert_eq!(explicit["status"], "accepted", "{explicit}");
+        let remaining_us = due - peer.server_now_us();
+        assert!(
+            remaining_us > 100_000,
+            "fixture missed the future marker window at takeover: {remaining_us} us remaining"
+        );
+        let duration_us = (retired.len() / 4) as u64 * 1_000_000 / 48_000;
+        let observe_through =
+            Instant::now() + Duration::from_micros(remaining_us as u64 + duration_us);
         let state = bench.state();
         assert_eq!(state["source"], "local_file");
         assert_eq!(state["session_id"], "local-1");
@@ -1857,8 +1882,8 @@ mod linux {
         bench.wait("the local file plays to its end", |bench| {
             bench.state()["transport"] == "idle"
         });
-        // The retired chunks fall due inside this wait.
         bench.assert_no_reconnect();
+        std::thread::sleep(observe_through.saturating_duration_since(Instant::now()));
         let state = bench.state();
         assert_eq!(state["error"], Value::Null, "{state}");
         assert_ne!(state["source"], "sendspin");
