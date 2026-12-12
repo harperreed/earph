@@ -111,6 +111,7 @@
   See the [diagnostic workflow](docs/diagnostics.md).
 
 - Linux `/tmp` may use tmpfs. Run test harnesses through `scripts/test-workspace` so bulk fixtures and traces use disk instead of RAM and swap.
+  For a Rust test owner, use `earph_test::socket_path()`. A bulk fixture path can exceed the 60-byte runtime limit.
 - On `ENOSPC`, check `df -i /tmp` alongside free byte space.
   tmpfs charges hard links against its inode limit, so they do not reduce reported inode use.
   Keep large scan fixtures in ignored task storage, outside shared temporary storage.
