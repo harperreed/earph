@@ -625,11 +625,10 @@ The owner still heard Earph behind another synchronized player, because the sche
 No Mac has run the device latency code.
 Unverified on a Mac: the property reads, the choice to add the safety offset and no IO buffer on the AudioQueue route, and a server that honors the larger lead time.
 
-A `stream/clear` without `from_timestamp` drops the queued audio and the audio that the output still holds.
 A `stream/clear` with `from_timestamp` drops only the queued audio from that server time on.
 Audio that already left for the output stays.
 The timeline trims replacement audio that overlaps it, and the anchor stays.
-A full clear keeps the output running on both backends.
+A full clear (`stream/clear` without `from_timestamp`) keeps the output running on both backends.
 The worker drops the queued audio and the part of a chunk that the output has not accepted.
 It cannot take back the audio that the output already holds, so that audio plays out.
 Idle silence follows it, and the next chunk anchors on the running output.
