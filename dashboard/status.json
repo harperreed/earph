@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-12T00:17:48.325Z",
+  "updated_at": "2026-12-12T00:43:45.074Z",
   "headline": "Integrated v0.1",
   "focus": "Mac Music Assistant PCM receiver preview available. Mac shipping candidate unverified. Standalone engine direct DSD unavailable.",
   "summary": "38/59 requirements and 26/41 scenarios pass. Others are partial. Needs overlap (14 hardware checks, 12 software, 1 signing, 1 legal review).",
