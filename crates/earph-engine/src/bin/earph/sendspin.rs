@@ -25,6 +25,8 @@ use std::{
 const USAGE: &str = "usage: earph sendspin --server ws://IP:PORT/PATH [--server-key KEY] [--output NAME] [--volume DB] [--correct-drift] [--controller]\n       earph sendspin init | token | pair --server ws://IP:PORT/PATH";
 /// This player offers one format: 48 kHz, stereo, 16-bit.
 const RATE: u64 = 48000;
+const STATUS_INTERVAL: Duration = Duration::from_millis(200);
+const STATUS_READ_GRACE: Duration = Duration::from_secs(3);
 fn launch_error(error: earph_core::EngineError) -> Failure {
     if error.code == earph_core::ErrorCode::InternalFault {
         Failure::engine(error.message)
@@ -98,7 +100,16 @@ pub fn run(arguments: &Arguments, interrupted: &AtomicBool) -> Outcome<u8> {
     }
     let closed = link.close();
     let code = result?;
-    closed?;
+    if code == INTERRUPTED {
+        if let Err(failure) = closed {
+            eprintln!(
+                "earph: could not confirm Engine shutdown after interrupt: {}",
+                failure.message
+            );
+        }
+    } else {
+        closed?;
+    }
     Ok(code)
 }
 
@@ -142,6 +153,7 @@ fn stream(
         }
     };
     let (mut line, mut shown, mut unmuted) = (String::new(), None, false);
+    let mut first_missing_read = None;
     loop {
         if interrupted.load(Ordering::Relaxed) {
             finish(&line);
@@ -151,13 +163,33 @@ fn stream(
             }
             return Ok(INTERRUPTED);
         }
-        // This command hosts its Engine, so no answer means another command shut that Engine down.
-        let Ok(state) = link.state() else {
-            finish(&line);
-            if !arguments.json {
-                println!("result   ended: the Engine stopped");
+        let started = Instant::now();
+        let state = match link.state() {
+            Ok(state) => {
+                first_missing_read = None;
+                state
             }
-            return Ok(0);
+            Err(failure) => {
+                if interrupted.load(Ordering::Relaxed) {
+                    continue;
+                }
+                if link.reap_finished_host()? {
+                    finish(&line);
+                    if !arguments.json {
+                        println!("result   ended: the Engine stopped");
+                    }
+                    return Ok(0);
+                }
+                if first_missing_read.get_or_insert(started).elapsed() >= STATUS_READ_GRACE {
+                    finish(&line);
+                    return Err(Failure::engine(format!(
+                        "could not read Sendspin playback status: {}",
+                        failure.message
+                    )));
+                }
+                thread::sleep(STATUS_INTERVAL);
+                continue;
+            }
         };
         if state["session_id"] == session {
             // The session starts muted. The Engine allows the unmute once the server knows this player.
@@ -216,7 +248,7 @@ fn stream(
                 "another controller replaced this playback",
             ));
         }
-        thread::sleep(Duration::from_millis(200));
+        thread::sleep(STATUS_INTERVAL);
     }
 }
 

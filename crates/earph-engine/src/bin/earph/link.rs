@@ -157,9 +157,23 @@ impl SetupRevision {
     }
 }
 
+struct HostedOwner {
+    id: String,
+    thread: JoinHandle<Result<(), earph_core::EngineError>>,
+}
+
+impl HostedOwner {
+    fn join(self) -> Outcome<()> {
+        self.thread
+            .join()
+            .map_err(|_| Failure::engine("the hosted Engine panicked"))?
+            .map_err(|error| Failure::engine(describe(&error)))
+    }
+}
+
 pub struct Link {
     runtime: PathBuf,
-    hosted: Option<JoinHandle<Result<(), earph_core::EngineError>>>,
+    hosted: Option<HostedOwner>,
     next: u64,
 }
 impl Link {
@@ -221,7 +235,10 @@ impl Link {
         let helper = DeviceDiscoveryHelper::from_executable(&executable)
             .map_err(|error| Failure::engine(describe(&error)))?;
         let owner = owner.with_device_discovery(helper);
-        self.hosted = Some(thread::spawn(move || owner.serve()));
+        self.hosted = Some(HostedOwner {
+            id: owner.owner_id().to_owned(),
+            thread: thread::spawn(move || owner.serve()),
+        });
         Ok(())
     }
     pub fn hosted(&self) -> bool {
@@ -287,7 +304,15 @@ impl Link {
         Ok(receipt["result"]["value"].take())
     }
     pub fn state(&mut self) -> Outcome<Value> {
-        self.query(json!({"method": "state.get"}))
+        let state = self.query(json!({"method": "state.get"}))?;
+        if self
+            .hosted
+            .as_ref()
+            .is_some_and(|host| state["owner_id"].as_str() != Some(&host.id))
+        {
+            return Err(Failure::engine("the playback owner changed"));
+        }
+        Ok(state)
     }
     /// Sends one mutation against fresh state. A changed revision earns a fresh attempt.
     pub fn mutate(&mut self, payload: Value, target: Target<'_>) -> Outcome<(Value, Vec<u8>)> {
@@ -384,24 +409,37 @@ impl Link {
             thread::sleep(Duration::from_millis(50));
         }
     }
+    /// Reports a clean exit only after joining the owner thread that this command started.
+    pub fn reap_finished_host(&mut self) -> Outcome<bool> {
+        let Some(host) = self.hosted.take_if(|host| host.thread.is_finished()) else {
+            return Ok(false);
+        };
+        host.join()?;
+        Ok(true)
+    }
+
     /// Stops a hosted owner and waits for it. An attached owner keeps running.
     pub fn close(mut self) -> Outcome<()> {
-        let Some(join) = self.hosted.take() else {
+        let Some(host) = self.hosted.take() else {
             return Ok(());
         };
-        if let Err(failure) = self.mutate(json!({"method": "owner.shutdown"}), Target::Current) {
+        if !host.thread.is_finished()
+            && let Err(failure) = self.mutate_for_owner(
+                json!({"method": "owner.shutdown"}),
+                Target::Current,
+                Some(&host.id),
+            )
+        {
             // Another command may have shut this owner down already. Then it ends on its own.
             let deadline = Instant::now() + Duration::from_secs(5);
-            while !join.is_finished() {
+            while !host.thread.is_finished() {
                 if Instant::now() >= deadline {
                     return Err(failure);
                 }
                 thread::sleep(Duration::from_millis(20));
             }
         }
-        join.join()
-            .map_err(|_| Failure::engine("the hosted Engine panicked"))?
-            .map_err(|error| Failure::engine(describe(&error)))
+        host.join()
     }
 }
 
@@ -435,4 +473,31 @@ fn describe(error: &earph_core::EngineError) -> String {
         text(&document["code"]),
         text(&document["message"])
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosted_status_only_accepts_the_bound_owner() {
+        let first_runtime = earph_test::socket_path();
+        let second_runtime = earph_test::socket_path();
+        let mut first = Link::open(&first_runtime, true).unwrap();
+        let mut second = Link::open(&second_runtime, true).unwrap();
+        let first_id = first.state().unwrap()["owner_id"].clone();
+        let second_id = second.state().unwrap()["owner_id"].clone();
+        assert_ne!(first_id, second_id);
+
+        first.runtime = second_runtime.clone();
+        let observation = first.state();
+        first.runtime = first_runtime;
+        first.close().unwrap();
+        second.close().unwrap();
+
+        assert_eq!(
+            observation.unwrap_err().message,
+            "the playback owner changed"
+        );
+    }
 }

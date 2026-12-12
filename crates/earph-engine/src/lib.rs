@@ -88,6 +88,11 @@ pub struct EngineOwner {
 }
 
 impl EngineOwner {
+    /// The owner identity used by this instance in control state and command envelopes.
+    pub fn owner_id(&self) -> &str {
+        &self.token
+    }
+
     /// Enables the Sendspin player source for one server.
     /// No connection opens until a controller starts a Sendspin session.
     pub fn with_sendspin(

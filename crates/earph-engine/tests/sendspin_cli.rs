@@ -68,7 +68,7 @@ mod linux {
         if chosen.as_deref() == Some("credential-helper") {
             return helper::run();
         }
-        let cases: [(&str, fn()); 29] = [
+        let cases: [(&str, fn()); 30] = [
             ("plays", plays_the_stream_shows_status_and_ends_on_a_stop),
             (
                 "missing_output",
@@ -124,6 +124,10 @@ mod linux {
             ),
             ("stop", stop_from_another_terminal_ends_the_command),
             ("quit", quit_from_another_terminal_ends_the_command),
+            (
+                "status_interrupt",
+                interrupt_while_status_is_unavailable_reports_cleanup,
+            ),
             (
                 "status_unavailable",
                 a_persistent_status_failure_reports_the_local_error,
@@ -1108,6 +1112,21 @@ mod linux {
         assert_eq!(output.status.code(), Some(3));
         assert!(text(&output.stderr).contains("could not read Sendspin playback status"));
         assert!(!text(&output.stdout).contains("the Engine stopped"));
+        bench.no_engine_remains();
+    }
+
+    fn interrupt_while_status_is_unavailable_reports_cleanup() {
+        let bench = Bench::new();
+        let (player, _peer, _) = bench.streaming();
+        let runtime = bench.directory.join("rt");
+        let moved = bench.directory.join("temporarily-moved");
+        fs::rename(&runtime, &moved).unwrap();
+        interrupt(&player);
+        let output = player.finish();
+        fs::rename(&moved, &runtime).unwrap();
+        assert_eq!(output.status.code(), Some(130));
+        assert!(text(&output.stdout).contains("result   interrupted"));
+        assert!(text(&output.stderr).contains("could not confirm Engine shutdown"));
         bench.no_engine_remains();
     }
 

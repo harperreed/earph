@@ -214,7 +214,12 @@ A verb that the server does not offer fails with exit status 1 and names the off
 No verb changes the local queue, and with `--controller` a `pause` does not end the stream. Use `earph stop` to end it.
 `next` and `previous` need a stream that `earph sendspin --controller` started. The local queue has no such command.
 
-`sendspin` ends with one `result` line and an exit status.
+If the CLI temporarily loses local playback status, it keeps the stream running and polls again.
+If reads continue to fail for three seconds, it reports the local status error and exits with status 3.
+If you interrupt while status is unavailable, the CLI exits 130 and reports any unconfirmed shutdown on stderr.
+If the selected output fails to open, list connected devices with `earph devices` and choose one with `--output NAME`.
+
+A clean end or interrupt prints a `result` line in text mode. Failures report their cause on stderr.
 
 | Result | Exit status |
 | --- | --- |
