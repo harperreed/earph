@@ -68,7 +68,7 @@ mod linux {
         if chosen.as_deref() == Some("credential-helper") {
             return helper::run();
         }
-        let cases: [(&str, fn()); 27] = [
+        let cases: [(&str, fn()); 29] = [
             ("plays", plays_the_stream_shows_status_and_ends_on_a_stop),
             (
                 "missing_output",
@@ -124,6 +124,14 @@ mod linux {
             ),
             ("stop", stop_from_another_terminal_ends_the_command),
             ("quit", quit_from_another_terminal_ends_the_command),
+            (
+                "status_unavailable",
+                a_persistent_status_failure_reports_the_local_error,
+            ),
+            (
+                "status_read",
+                a_temporary_status_read_failure_keeps_the_stream_running,
+            ),
             (
                 "init",
                 pairing::init_creates_one_identity_and_refuses_every_other_store_state,
@@ -1060,6 +1068,46 @@ mod linux {
             reason.contains("earph devices") && reason.contains("--output"),
             "{reason}"
         );
+        bench.no_engine_remains();
+    }
+
+    fn a_temporary_status_read_failure_keeps_the_stream_running() {
+        let bench = Bench::new();
+        let (player, mut peer, _) = bench.streaming();
+        let before = bench.state();
+        let runtime = bench.directory.join("rt");
+        let moved = bench.directory.join("temporarily-moved");
+        fs::rename(&runtime, &moved).unwrap();
+        let restore = Instant::now() + Duration::from_millis(750);
+        peer.serve_until("serve the stream while status is unavailable", || {
+            Instant::now() >= restore
+        });
+        fs::rename(&moved, &runtime).unwrap();
+        let after = bench.state();
+        assert_eq!(after["owner_id"], before["owner_id"]);
+        assert_eq!(after["session_id"], before["session_id"]);
+        assert_eq!(after["transport"], "playing");
+
+        // A live command must still handle the listener’s interrupt.
+        interrupt(&player);
+        let output = player.finish();
+        assert_eq!(output.status.code(), Some(130), "{}", text(&output.stderr));
+        assert!(text(&output.stdout).contains("result   interrupted"));
+        assert!(!text(&output.stdout).contains("the Engine stopped"));
+        bench.no_engine_remains();
+    }
+
+    fn a_persistent_status_failure_reports_the_local_error() {
+        let bench = Bench::new();
+        let (player, _peer, _) = bench.streaming();
+        let runtime = bench.directory.join("rt");
+        let moved = bench.directory.join("temporarily-moved");
+        fs::rename(&runtime, &moved).unwrap();
+        let output = player.finish();
+        fs::rename(&moved, &runtime).unwrap();
+        assert_eq!(output.status.code(), Some(3));
+        assert!(text(&output.stderr).contains("could not read Sendspin playback status"));
+        assert!(!text(&output.stdout).contains("the Engine stopped"));
         bench.no_engine_remains();
     }
 
