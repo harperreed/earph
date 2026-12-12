@@ -115,6 +115,22 @@ fn a_lost_decoder_clears_one_image_and_the_next_image_recovers() {
 }
 
 #[test]
+fn abort_during_decode_prevents_publication() {
+    let (mut display, starts, release) = Receiver::gated();
+    start(&mut display);
+    image(&mut display, 10, PNG);
+    display.tick(Some(9));
+    starts.recv_timeout(TIMEOUT).unwrap();
+
+    display.receive(&record(8, vec![1]), Some(9)).unwrap();
+    release.send(()).unwrap();
+    until(|| {
+        assert!(display.tick(Some(10)).cover.is_none());
+        !display.decoder.as_ref().unwrap().busy
+    });
+}
+
+#[test]
 fn superseded_work_cannot_replace_a_clear_or_a_new_artwork_role() {
     let (mut display, starts, release) = Receiver::gated();
     for withdraw in [false, true] {
