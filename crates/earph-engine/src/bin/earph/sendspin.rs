@@ -255,8 +255,13 @@ fn recovery_required(link: &mut Link) -> bool {
     }
 }
 /// Explains a failed stream and, for a credential problem, what to do next.
-/// `playback` is the closed source observation, which names a refusal by the server.
+/// The closed observation identifies a failed output setup or a refusal from the server.
 fn failure(code: &str, playback: &Value) -> Failure {
+    if playback["failure_stage"] == "output_prepare" {
+        return Failure::playback(format!(
+            "could not open the selected audio output ({code}). Run `earph devices` and choose a connected output with `--output NAME`."
+        ));
+    }
     let status = playback["last_end_code"].as_u64().unwrap_or(0);
     Failure::playback(match (code, playback["last_end"].as_str()) {
         ("AUTH_DENIED", Some("unpaired")) => "the server unpaired this player (AUTH_DENIED). The stored pairing with that server no longer works. Pair again with `earph sendspin pair --server ws://IP:PORT/PATH`".to_owned(),
