@@ -1970,7 +1970,7 @@ fn gpui_first_listen_starts_a_fresh_owner_and_plays_an_album() {
         "pcm.null {{ type null }}\npcm.{endpoint} {{ type file slave.pcm null file \"{}\" format raw hint {{ show on description \"Album test speakers\" }} }}\n",
         capture.display()
     )).unwrap();
-    let runtime = root.join("owner");
+    let runtime = earph_test::socket_path();
     let test =
         std::env::var_os("EARPH_PLAYER_LIVE_TEST").expect("Run player scripts/check --engine");
     let status = std::process::Command::new(test)
