@@ -95,7 +95,7 @@ pub fn run(arguments: &Arguments, interrupted: &AtomicBool) -> Outcome<u8> {
         .map_or(0, |elapsed| elapsed.as_nanos());
     let session = format!("cli-sendspin-{:x}-{nanos:x}", std::process::id());
     let result = stream(&mut link, arguments, &session, interrupted);
-    if result.is_err() {
+    if result.is_err() && link.hosted() {
         stop_own(&mut link, &session);
     }
     let closed = link.close();

@@ -480,6 +480,40 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_failed_host_retires_once_and_reports_its_error() {
+        let host = HostedOwner {
+            id: "failed-owner".into(),
+            thread: thread::spawn(|| {
+                Err(earph_core::EngineError::new(
+                    ErrorCode::InternalFault,
+                    "host could not finish",
+                ))
+            }),
+        };
+        let mut link = Link {
+            runtime: earph_test::socket_path(),
+            hosted: Some(host),
+            next: 0,
+        };
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            match link.reap_finished_host() {
+                Err(failure) => {
+                    assert_eq!(failure.exit, 3);
+                    assert!(failure.message.contains("host could not finish"));
+                    break;
+                }
+                Ok(false) => assert!(Instant::now() < deadline),
+                Ok(true) => panic!("a failed host cannot report a clean exit"),
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!link.hosted());
+        assert!(!link.reap_finished_host().unwrap());
+        link.close().unwrap();
+    }
+
+    #[test]
     fn hosted_status_only_accepts_the_bound_owner() {
         let first_runtime = earph_test::socket_path();
         let second_runtime = earph_test::socket_path();
