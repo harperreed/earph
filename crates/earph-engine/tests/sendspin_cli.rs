@@ -68,8 +68,12 @@ mod linux {
         if chosen.as_deref() == Some("credential-helper") {
             return helper::run();
         }
-        let cases: [(&str, fn()); 26] = [
+        let cases: [(&str, fn()); 27] = [
             ("plays", plays_the_stream_shows_status_and_ends_on_a_stop),
+            (
+                "missing_output",
+                an_unavailable_output_names_the_output_recovery,
+            ),
             (
                 "reconnect",
                 reconnects_after_the_server_drops_and_plays_again,
@@ -1043,6 +1047,22 @@ mod linux {
         assert!(text(&output.stdout).contains("result   ended"));
         bench.no_engine_remains();
     }
+    fn an_unavailable_output_names_the_output_recovery() {
+        let mut bench = Bench::new();
+        bench.endpoint = "unplugged-test-dac".to_owned();
+        let output = bench
+            .sendspin(&["--server", &bench.url(), "--server-key", &bench.key])
+            .finish();
+        let reason = text(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{reason}");
+        assert!(reason.contains("DEVICE_UNAVAILABLE"), "{reason}");
+        assert!(
+            reason.contains("earph devices") && reason.contains("--output"),
+            "{reason}"
+        );
+        bench.no_engine_remains();
+    }
+
     fn quit_from_another_terminal_ends_the_command() {
         let bench = Bench::new();
         let (player, _peer, _) = bench.streaming();
