@@ -1940,6 +1940,7 @@ fn a_second_stream_after_a_stream_end_plays_exactly_and_anchors_again() {
     let [first, second, ..] = parts();
     let start = peer.server_now_us() + 100_000;
     stream(&mut peer, &bench, start, &first, PART_FRAMES);
+    let first_drops = bench.observed().timing.dropped_frames;
     peer.end_stream();
     peer.serve_until("the source awaits another stream", || {
         bench.observed().phase == SendspinTransportPhase::AwaitingStream
@@ -1949,6 +1950,12 @@ fn a_second_stream_after_a_stream_end_plays_exactly_and_anchors_again() {
     let restart = peer.server_now_us() + 150_000;
     stream(&mut peer, &bench, restart, &second, 2 * PART_FRAMES);
     let streaming = bench.observed();
+    // The parent reports the child log on failure. Record both sections after the restart settles.
+    eprintln!(
+        "first server_us={start} dropped_frames={first_drops}; restart server_us={restart} dropped_frames={}; first late anchor {:?}",
+        streaming.timing.dropped_frames - first_drops,
+        FIRST_LATE_ANCHOR.get(),
+    );
     assert_eq!(streaming.phase, SendspinTransportPhase::Streaming);
     assert_eq!(streaming.timing.anchors, 2);
     let (capture, closed) = finish(peer, bench, &directory);
