@@ -425,7 +425,10 @@ The time filter schedules one pending track change on the server clock.
 The player advances the reported position at the supplied speed. Zero speed holds it, and zero duration means unknown.
 
 The player requests one 256 × 256 PNG album image through `client/state`. Only in-band transfers supply artwork.
-The cover read includes a 96 × 96 thumbnail. Set `include_detail` to true for a detail PNG when its encoded pixels fit within 256 KiB.
+A smaller square announcement also works. The image must match the announced size.
+Earph discards transfers over 256 KiB and limits decoded pixels to 512 KiB.
+Cover reads include a thumbnail up to 96 × 96. Set `include_detail` for a larger PNG.
+If the encoded detail exceeds 256 KiB, Earph retries at 208 × 208 when the original is larger.
 Earph strips source image metadata before publishing the cover.
 The socket reader assembles the image. A decoder owned by the connection prepares its pixels while the reader continues receiving audio.
 A newer image or clear supersedes unfinished artwork.
@@ -438,12 +441,23 @@ A repeated read returns its original receipt while that media remains current.
 Retiring the media clears its cached results. A retired read returns `STALE_REVISION`. Use a fresh request ID to read the current track.
 Diagnostic reports and checkpoints omit track labels and pixels.
 
+## Receiver meters
+
+The optional `sendspin_playback.meter` reports the latest complete 50 ms window of accepted stereo PCM.
+The engine measures after processing and gain, before device playback.
+`bands_dbfs` holds 40 bands spaced logarithmically from 20 Hz through 20 kHz.
+`rms_dbfs` and `peak_dbfs` each hold left and right values. All readings use integer dBFS with a −120 floor.
+Silence resets the filters. Stop clears the reading. The meter retains no audio samples.
+
 ## Upstream transport commands
 
 A Sendspin server owns its queue. Earph keeps no copy of that queue and sends the server transport commands only.
 The local queue stays apart. No upstream command reads or changes it, and no local-queue command goes upstream.
 
-The controller role is off by default. Music Assistant 2.10.12 accepted upstream Next and Seek from Earph. [Queue authority record](evidence/network/ac19-linux-20261126/queue-authority-events.json)
+Earph Native requests the controller role on Join and retry. The server decides which commands it accepts.
+The CLI and full desktop controller still start in receiver mode by default.
+Deploy the owner and desktop together. Older desktops reject state containing unfamiliar command names.
+Music Assistant 2.10.12 accepted upstream Next and Seek from Earph. [Queue authority record](evidence/network/ac19-linux-20261126/queue-authority-events.json)
 `sources.sendspin.start { ..., controller: true }` declares it, and `earph sendspin --controller` sends that.
 An absent field leaves upstream commands off. A reconnect keeps this choice.
 Without the option:
@@ -464,8 +478,8 @@ The `controller` role of the pinned specification carries the commands:
 - The specification allows a command only from the latest offer, and it tells the server to ignore every other one.
 - The specification defines no reply. The server answers with its stream and with a new state.
 
-Earph sends six of the fifteen commands: `play`, `pause`, `stop`, `next`, `previous`, and `seek`.
-It never sends `volume`, `mute`, `repeat_off`, `repeat_one`, `repeat_all`, `shuffle`, `unshuffle`, `switch`, or `seek_relative`.
+Earph can send `play`, `pause`, `stop`, `next`, `previous`, `seek`, `shuffle`, `unshuffle`, `repeat_off`, `repeat_one` and `repeat_all`.
+Earph never sends `volume`, `mute`, `switch` or `seek_relative` upstream.
 The server must name `seek_max_ms` with a seek, and it ignores a position beyond that. Earph treats a seek without that range as not offered.
 
 `sources.sendspin.command { command, position_ms }` sends one command. `position_ms` belongs to a seek only.
@@ -491,12 +505,13 @@ State shows the offer as `sendspin_playback.upstream`:
 - `controller` says whether the session declared the controller role. Core writes it from the start command.
 - `commands` lists the offered commands that Earph sends. It is empty until the server activates the role and sends a state.
 - `seek_max_ms` holds the seek range, and `null` without an offered seek.
+- Optional `shuffle` and `repeat` report the server's modes. A command receipt never changes them.
 - `sent` counts the admitted commands that the transport took for the current connection.
 - `unsent` counts the admitted commands that never left, because the offer, the role, or the connection changed first.
 - `malformed_offers` counts the controller states of the current connection that Earph could not read.
 
 A reconnect starts the counts at zero and the offer empty. A closed source offers nothing.
-A change of `commands` or `seek_max_ms` raises the revision and the event sequence, as a transport change does. The counts raise nothing.
+A change of `commands`, `seek_max_ms`, `shuffle` or `repeat` raises the revision and the event sequence, as a transport change does. The counts raise nothing.
 `earph status` prints `server takes` with the offered commands.
 
 Earph's own controls stay local and immediate:

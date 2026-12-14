@@ -2,7 +2,10 @@
 // ABOUTME: Checks scheduling, stream lifetime, malformed records and bounded discard behavior.
 use base64::{Engine, engine::general_purpose::STANDARD};
 use earph_network::sendspin::artwork::{ArtworkReceiver, channel_state};
-use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
+use image::{
+    ExtendedColorType, ImageEncoder,
+    codecs::png::{CompressionType, FilterType, PngEncoder},
+};
 
 fn png(side: u32) -> Vec<u8> {
     let mut bytes = Vec::new();
@@ -26,13 +29,118 @@ fn part(data: &[u8]) -> Vec<u8> {
     body
 }
 
+fn album(side: u32) -> serde_json::Value {
+    serde_json::json!({"channels":[{"source":"album","format":"png","width":side,"height":side}]})
+}
+
+fn show(rx: &mut ArtworkReceiver, data: &[u8]) {
+    rx.receive(8, &announce(100, data.len())).unwrap();
+    for bytes in data.chunks(32_768) {
+        rx.receive(8, &part(bytes)).unwrap();
+    }
+    rx.advance(100);
+}
+
+#[test]
+fn the_requested_cover_reaches_the_display_at_full_size() {
+    let mut rx = ArtworkReceiver::default();
+    let requested = channel_state();
+    assert_eq!(requested, album(256));
+    rx.start(&requested).unwrap();
+    show(&mut rx, &png(256));
+    let cover = rx.current().unwrap();
+    let detail = STANDARD.decode(cover.detail_png.as_ref().unwrap()).unwrap();
+    assert!(detail.len() <= 256 * 1024);
+    let pixels = image::load_from_memory(&detail).unwrap().into_rgba8();
+    assert_eq!(pixels.dimensions(), (256, 256));
+    assert_eq!(pixels.get_pixel(255, 255).0, [35, 55, 88, 255]);
+    assert_eq!((cover.width, cover.height), (96, 96));
+}
+
+#[test]
+fn dense_rgba_art_fits_the_transfer_and_retains_a_bounded_detail_image() {
+    // A noisy RGBA image leaves little room for compression on either side of the transfer.
+    let mut seed = 1_u32;
+    let data: Vec<u8> = (0..256 * 256 * 4)
+        .map(|i| {
+            if i % 4 == 3 {
+                return 255;
+            }
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 24) as u8
+        })
+        .collect();
+    let mut encoded = Vec::new();
+    PngEncoder::new_with_quality(&mut encoded, CompressionType::Best, FilterType::NoFilter)
+        .write_image(&data, 256, 256, ExtendedColorType::Rgba8)
+        .unwrap();
+    assert!(encoded.len() <= 256 * 1024);
+    let mut rx = ArtworkReceiver::default();
+    rx.start(&channel_state()).unwrap();
+    show(&mut rx, &encoded);
+    let cover = rx.current().unwrap();
+    let detail = STANDARD.decode(cover.detail_png.as_ref().unwrap()).unwrap();
+    assert!(detail.len() <= 256 * 1024);
+    let pixels = image::load_from_memory(&detail).unwrap().into_rgba8();
+    assert_eq!(pixels.dimensions(), (208, 208));
+}
+
+#[test]
+fn the_decoded_frame_limit_still_accepts_256_pixel_rgba16() {
+    let mut rx = ArtworkReceiver::default();
+    let side = 256;
+    let mut encoded = Vec::new();
+    PngEncoder::new(&mut encoded)
+        .write_image(
+            &vec![0xff; side * side * 8],
+            side as u32,
+            side as u32,
+            ExtendedColorType::Rgba16,
+        )
+        .unwrap();
+    assert!(encoded.len() <= 256 * 1024);
+    rx.start(&album(side as u32)).unwrap();
+    show(&mut rx, &encoded);
+    assert!(rx.current().is_some());
+}
+
+#[test]
+fn a_smaller_announced_size_must_match_the_png_pixels() {
+    let mut rx = ArtworkReceiver::default();
+    for side in [0, 257, u32::MAX] {
+        assert!(rx.start(&album(side)).is_err());
+    }
+    let mut rectangular = album(256);
+    rectangular["channels"][0]["height"] = 255.into();
+    assert!(rx.start(&rectangular).is_err());
+    rx.start(&album(64)).unwrap();
+    show(&mut rx, &png(64));
+    let cover = rx.current().unwrap();
+    assert_eq!((cover.width, cover.height), (64, 64));
+    assert!(cover.detail_png.is_none());
+    show(&mut rx, &png(256));
+    assert!(rx.current().is_none());
+}
+
+#[test]
+fn a_size_change_requires_cancellation_and_discards_a_pending_cover() {
+    let mut rx = ArtworkReceiver::default();
+    let data = png(128);
+    rx.start(&album(128)).unwrap();
+    rx.receive(8, &announce(100, data.len())).unwrap();
+    assert!(rx.start(&channel_state()).is_err());
+    rx.receive(8, &part(&data)).unwrap();
+    rx.start(&channel_state()).unwrap();
+    rx.advance(100);
+    assert!(rx.current().is_none());
+}
+
 #[test]
 fn only_complete_album_art_and_scheduled_clears_change_the_display() {
     let data = include_bytes!("fixtures/sendspin-album-256.png");
     let mut rx = ArtworkReceiver::default();
     assert!(rx.receive(8, &announce(1000, data.len())).is_err());
-    assert_eq!(channel_state()["channels"][0]["width"], 256);
-    rx.start(&channel_state()).unwrap();
+    rx.start(&album(256)).unwrap();
     rx.receive(8, &announce(1000, data.len())).unwrap();
     rx.receive(8, &part(&data[..11])).unwrap();
     rx.advance(1200);
@@ -72,7 +180,7 @@ fn malformed_records_fail_and_unusable_images_leave_the_player_without_a_cover()
     let data = png(256);
     let mut rx = ArtworkReceiver::default();
     assert!(rx.start(&serde_json::json!({"channels":[{"source":"artist","format":"png","width":256,"height":256}]})).is_err());
-    rx.start(&channel_state()).unwrap();
+    rx.start(&album(256)).unwrap();
     for body in [&[][..], &[3], &[4], &[1, 0], &[2, 0], &[0]] {
         assert!(rx.receive(8, body).is_err());
     }

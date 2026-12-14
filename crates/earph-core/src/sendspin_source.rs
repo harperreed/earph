@@ -242,6 +242,54 @@ pub struct SendspinProcessingObservation {
     pub saturation_count: u64,
 }
 
+pub const SENDSPIN_METER_BANDS: usize = 40;
+
+/// Stereo output over the last complete 50 ms window, in whole dBFS with a -120 dB floor.
+/// Bands report mean channel power at log-spaced centers from 20 Hz through 20 kHz.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SendspinMeter {
+    #[serde(with = "bands")]
+    pub bands_dbfs: [i8; SENDSPIN_METER_BANDS],
+    pub rms_dbfs: [i8; 2],
+    pub peak_dbfs: [i8; 2],
+}
+
+// Serde's fixed array implementations stop at 32 elements.
+mod bands {
+    use super::SENDSPIN_METER_BANDS;
+    use serde::{Serialize, de};
+    type Bands = [i8; SENDSPIN_METER_BANDS];
+
+    pub fn serialize<S: serde::Serializer>(
+        bands: &Bands,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        bands.as_slice().serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Bands, D::Error> {
+        struct Visitor;
+        impl<'de> de::Visitor<'de> for Visitor {
+            type Value = Bands;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(f, "{SENDSPIN_METER_BANDS} spectrum bands")
+            }
+            fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<Bands, A::Error> {
+                let mut bands = [0; SENDSPIN_METER_BANDS];
+                for (i, band) in bands.iter_mut().enumerate() {
+                    *band = seq
+                        .next_element()?
+                        .ok_or_else(|| de::Error::invalid_length(i, &self))?;
+                }
+                Ok(bands)
+            }
+        }
+        deserializer.deserialize_tuple(SENDSPIN_METER_BANDS, Visitor)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct SendspinSourceObservation {
     pub phase: SendspinTransportPhase,
@@ -286,6 +334,8 @@ pub struct SendspinSourceObservation {
     pub retained_audio_bytes: Option<std::num::NonZeroU64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub processing: Option<SendspinProcessingObservation>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meter: Option<SendspinMeter>,
     pub timing: SendspinTiming,
 }
 impl SendspinSourceObservation {
@@ -307,6 +357,7 @@ impl SendspinSourceObservation {
             output_identity_sha256: None,
             retained_audio_bytes: None,
             processing: None,
+            meter: None,
             timing: SendspinTiming::UNANCHORED,
         }
     }

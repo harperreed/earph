@@ -171,6 +171,14 @@ fn sendspin_owner_projects_unknown_and_streaming_formats_independently() {
     );
 
     let mut stream = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 2048);
+    stream.timing.anchored = true;
+    stream.timing.last_error_us = Some(-400);
+    stream.timing.underruns = 2;
+    stream.server_volume = 65;
+    stream.processing = Some(earph_core::sendspin_source::SendspinProcessingObservation {
+        graph_epoch: 3,
+        saturation_count: 1200,
+    });
     stream.received_format = SourceFormatFact::known(
         PcmFormat::new(48000, ChannelLayout::Stereo, PcmRepresentation::Signed24).unwrap(),
     );
@@ -182,10 +190,47 @@ fn sendspin_owner_projects_unknown_and_streaming_formats_independently() {
     let observed = &view["sendspin_playback"];
     assert_eq!(observed["phase"], "streaming");
     assert_eq!(observed["submitted_frames"], 2048);
+    assert_eq!(observed["timing"]["last_error_us"], -400);
+    assert_eq!(observed["timing"]["underruns"], 2);
+    assert_eq!(observed["server_volume"], 65);
+    assert_eq!(observed["server_muted"], false);
+    assert_eq!(observed["processing"], json!(stream.processing));
     assert_eq!(observed["original_format"], json!(stream.original_format));
     assert_eq!(observed["received_format"], json!(stream.received_format));
     assert_eq!(observed["output_format"], json!(stream.output_format));
     assert!(view["audible_position_frames"].is_null());
+}
+
+#[test]
+fn desktop_preserves_the_stereo_meter_and_rejects_incomplete_bands() {
+    use earph_core::sendspin_source::SendspinMeter;
+    let mut owner = started(false);
+    let mut stream = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 0);
+    let empty = observe(&mut owner, stream, "empty");
+    assert!(
+        projected(&empty)["sendspin_playback"]
+            .get("meter")
+            .is_none()
+    );
+    stream.submitted_frames = 2400;
+    stream.meter = Some(SendspinMeter {
+        bands_dbfs: std::array::from_fn(|i| i as i8 - 40),
+        rms_dbfs: [-30, -27],
+        peak_dbfs: [-18, -12],
+    });
+    owner
+        .observe_sendspin(owner.sendspin_connection().unwrap().generation, stream)
+        .unwrap();
+    let mut reply = state(&mut owner, "meter");
+    assert_eq!(
+        projected(&reply)["sendspin_playback"]["meter"],
+        json!(stream.meter)
+    );
+    for count in [39, 41] {
+        reply["receipt"]["result"]["value"]["sendspin_playback"]["meter"]["bands_dbfs"] =
+            json!(vec![-30; count]);
+        assert!(decode_reply(serde_json::to_vec(&reply).unwrap()).is_err());
+    }
 }
 
 #[test]
@@ -254,6 +299,25 @@ fn desktop_preserves_the_active_server_offer_and_its_seek_units() {
     assert_eq!(upstream["controller"], true);
     assert_eq!(upstream["commands"], json!(["next", "seek"]));
     assert_eq!(upstream["seek_max_ms"], 42_000);
+}
+
+#[test]
+fn desktop_preserves_server_queue_modes_and_authorized_commands() {
+    use earph_core::sendspin_control::{
+        SendspinRepeat,
+        SendspinUpstreamCommand::{RepeatOne, Unshuffle},
+    };
+    let mut owner = started(true);
+    let mut observation = SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0);
+    observation.upstream.shuffle = Some(true);
+    observation.upstream.repeat = Some(SendspinRepeat::All);
+    observation.upstream.commands.insert(Unshuffle);
+    observation.upstream.commands.insert(RepeatOne);
+    let view = projected(&observe(&mut owner, observation, "modes"));
+    let upstream = &view["sendspin_playback"]["upstream"];
+    assert_eq!(upstream["shuffle"], true);
+    assert_eq!(upstream["repeat"], "all");
+    assert_eq!(upstream["commands"], json!(["unshuffle", "repeat_one"]));
 }
 
 #[test]

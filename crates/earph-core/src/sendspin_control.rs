@@ -20,21 +20,31 @@ pub enum SendspinUpstreamCommand {
     Previous,
     /// An absolute position in the current track. It needs `position_ms`.
     Seek,
+    Shuffle,
+    Unshuffle,
+    RepeatOff,
+    RepeatOne,
+    RepeatAll,
 }
 impl SendspinUpstreamCommand {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 11] = [
         Self::Play,
         Self::Pause,
         Self::Stop,
         Self::Next,
         Self::Previous,
         Self::Seek,
+        Self::Shuffle,
+        Self::Unshuffle,
+        Self::RepeatOff,
+        Self::RepeatOne,
+        Self::RepeatAll,
     ];
 }
 
 /// A set of upstream commands. It serializes as the list of their names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct SendspinUpstreamCommands(u8);
+pub struct SendspinUpstreamCommands(u16);
 impl SendspinUpstreamCommands {
     pub fn insert(&mut self, command: SendspinUpstreamCommand) {
         self.0 |= 1 << command as u8;
@@ -52,6 +62,14 @@ impl Serialize for SendspinUpstreamCommands {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SendspinRepeat {
+    Off,
+    One,
+    All,
+}
+
 /// What the server of the current connection takes upstream. The Host runtime writes these facts.
 /// The default is a source without a live connection: it takes nothing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
@@ -64,6 +82,11 @@ pub struct SendspinUpstream {
     pub commands: SendspinUpstreamCommands,
     /// The largest position that a seek may name. `None` while the server offers no seek.
     pub seek_max_ms: Option<u64>,
+    /// Only the server confirms a mode change. A command receipt confirms admission alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shuffle: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<SendspinRepeat>,
     /// Admitted commands that the transport took for this connection. The protocol has no reply,
     /// so this count does not say that the server acted.
     pub sent: u64,

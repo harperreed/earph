@@ -150,20 +150,28 @@ pub fn the_pinned_python_server_reads_the_controller_role_and_each_command() {
     bench.wait("the command unmutes", |state| state["muted"] == false);
     // The pinned controller model builds the server's offer, and the pinned command model reads each command.
     let offer = json!({"command":"controller","seek_max_ms":200_000,
-        "commands":["play","pause","stop","next","previous","seek","volume","switch"]});
+        "commands":["play","pause","stop","next","previous","seek","volume","switch",
+            "shuffle","unshuffle","repeat_off","repeat_one","repeat_all"]});
     server.command(offer, "controller");
     bench.wait("the status shows the offer", |state| {
         state["sendspin_playback"]["upstream"]["seek_max_ms"] == 200_000
     });
-    for (arguments, command, position_ms) in [
+    let commands = [
         (&["pause"][..], "pause", Value::Null),
         (&["resume"], "play", Value::Null),
         (&["next"], "next", Value::Null),
         (&["previous"], "previous", Value::Null),
         (&["seek", "0:42"], "seek", json!(42_000)),
-        // The command has no verb for the server's stop: `earph stop` is local. The owner takes it over IPC.
+        // The owner takes these over IPC. The CLI keeps Stop local and has no queue mode verbs.
+        (&[], "shuffle", Value::Null),
+        (&[], "unshuffle", Value::Null),
+        (&[], "repeat_off", Value::Null),
+        (&[], "repeat_one", Value::Null),
+        (&[], "repeat_all", Value::Null),
         (&[], "stop", Value::Null),
-    ] {
+    ];
+    let count = commands.len();
+    for (arguments, command, position_ms) in commands {
         if arguments.is_empty() {
             upstream(&bench, command);
         } else {
@@ -180,7 +188,7 @@ pub fn the_pinned_python_server_reads_the_controller_role_and_each_command() {
     let upstream = &state["sendspin_playback"]["upstream"];
     assert_eq!(
         (&upstream["sent"], &upstream["unsent"]),
-        (&json!(6), &json!(0))
+        (&json!(count), &json!(0))
     );
     let stop = bench.earph(&["stop"]).finish();
     assert_eq!(stop.status.code(), Some(0), "{}", text(&stop.stderr));

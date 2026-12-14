@@ -1471,6 +1471,9 @@ fn the_capture_follows_the_server_stage_and_full_volume_stays_bit_exact() {
         sent: 0,
     };
     stream.send(&mut peer, &bench, PREAMBLE_FRAMES, &exact);
+    let live = bench.observed().meter.unwrap();
+    assert!(live.peak_dbfs.iter().all(|db| *db > -120));
+    assert!(live.bands_dbfs.iter().any(|db| *db > -120));
     let volume = command(
         &mut peer,
         serde_json::json!({"command":"volume","volume":50}),
@@ -1480,6 +1483,10 @@ fn the_capture_follows_the_server_stage_and_full_volume_stays_bit_exact() {
     let mute = command(&mut peer, serde_json::json!({"command":"mute","mute":true}));
     assert_eq!(mute, (50, true));
     stream.send(&mut peer, &bench, CHUNK_FRAMES, &muted);
+    let silent = bench.observed().meter.unwrap();
+    assert_eq!(silent.peak_dbfs, [-120; 2]);
+    assert_eq!(silent.rms_dbfs, [-120; 2]);
+    assert_eq!(silent.bands_dbfs, [-120; 40]);
     // The specification keeps the two apart: a volume command leaves the mute alone.
     let volume = command(
         &mut peer,

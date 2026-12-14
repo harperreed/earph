@@ -11,7 +11,8 @@ use earph_core::{
     EngineError, ErrorCode,
     ids::OwnerId,
     sendspin_control::{
-        SendspinConnection, SendspinUpstream, SendspinUpstreamCommand, SendspinUpstreamRequest,
+        SendspinConnection, SendspinRepeat, SendspinUpstream, SendspinUpstreamCommand,
+        SendspinUpstreamRequest,
     },
     sendspin_source::{
         SendspinConnectionEnd, SendspinFailureStage, SendspinSourceEvent,
@@ -24,7 +25,7 @@ use earph_network::sendspin::{
     SendspinConnectPermit, SendspinObserver, SendspinWorker, roleless_session_limits,
 };
 use earph_sendspin::{
-    controller::ControllerCommand,
+    controller::{ControllerCommand, RepeatMode},
     player::{PlayerBinding, PlayerSupport, StreamFormat},
     timing::{Binding, TimePolicy},
 };
@@ -110,6 +111,11 @@ fn controller_command(request: SendspinUpstreamRequest) -> ControllerCommand {
         SendspinUpstreamCommand::Stop => ControllerCommand::Stop,
         SendspinUpstreamCommand::Next => ControllerCommand::Next,
         SendspinUpstreamCommand::Previous => ControllerCommand::Previous,
+        SendspinUpstreamCommand::Shuffle => ControllerCommand::Shuffle,
+        SendspinUpstreamCommand::Unshuffle => ControllerCommand::Unshuffle,
+        SendspinUpstreamCommand::RepeatOff => ControllerCommand::RepeatOff,
+        SendspinUpstreamCommand::RepeatOne => ControllerCommand::RepeatOne,
+        SendspinUpstreamCommand::RepeatAll => ControllerCommand::RepeatAll,
         // Core admits a seek only with its position.
         SendspinUpstreamCommand::Seek => ControllerCommand::Seek {
             position_ms: request.position_ms.unwrap_or(0),
@@ -781,6 +787,12 @@ impl Connection {
         };
         if let Some(offer) = observed.controller.filter(|_| !self.lost) {
             upstream.seek_max_ms = offer.seek_max_ms();
+            upstream.shuffle = offer.shuffle;
+            upstream.repeat = offer.repeat.map(|mode| match mode {
+                RepeatMode::Off => SendspinRepeat::Off,
+                RepeatMode::One => SendspinRepeat::One,
+                RepeatMode::All => SendspinRepeat::All,
+            });
             for command in SendspinUpstreamCommand::ALL {
                 // A seek to the start stands for the seek command: the offer holds it only with a range.
                 let position_ms = (command == SendspinUpstreamCommand::Seek).then_some(0);

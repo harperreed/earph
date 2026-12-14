@@ -985,34 +985,48 @@ fn native_join_uses_an_idle_consented_output_and_reports_the_owners_refusal() {
             .iter()
             .all(|r| r["method"] != "sources.sendspin.start")
     );
-    let fresh = wait(&controller, |s| {
-        s["flags"]["join_sendspin_available"] == true
-            && s["state"]["revision"].as_u64() == Some(owner.state().revision)
-    });
-    send(
-        &controller,
-        json!({"version":1,"kind":"join_music_assistant","basis_token":fresh["basis_token"],"keep_muted":false}),
-    );
-    let result = wait(&controller, |s| {
-        s["receipts"].as_array().unwrap().iter().any(|r| {
+    // Listener Join and retry request controls regardless of mute. The configured player does neither.
+    for (keep_muted, controls) in [(Some(false), true), (Some(true), true), (None, false)] {
+        let fresh = wait(&controller, |s| {
+            s["flags"]["join_sendspin_available"] == true
+                && s["state"]["revision"].as_u64() == Some(owner.state().revision)
+        });
+        if let Some(keep_muted) = keep_muted {
+            send(
+                &controller,
+                json!({"version":1,"kind":"join_music_assistant","basis_token":fresh["basis_token"],"keep_muted":keep_muted}),
+            );
+        } else {
+            join(&fresh);
+        }
+        let is_join = |r: &Value| {
             r["method"] == "sources.sendspin.start"
                 && r["outcome"]["error"]["code"] == "CAPABILITY_UNSUPPORTED"
-        })
-    });
-    let rec = result["receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|r| r["method"] == "sources.sendspin.start")
-        .unwrap();
-    let envelope: Value = serde_json::from_str(rec["request_json"].as_str().unwrap()).unwrap();
-    assert!(envelope["session_id"].is_string());
-    assert_eq!(envelope["expected_revision"], fresh["state"]["revision"]);
-    let payload = &envelope["payload"];
-    assert_eq!(payload["listener_keep_muted"], false);
-    assert_eq!(payload["device_id"], "test-device");
-    for flag in ["takeover", "drift_correction", "controller"] {
-        assert_eq!(payload[flag], false);
+                && !fresh["receipts"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|old| old["request_id"] == r["request_id"])
+        };
+        let result = wait(&controller, |s| {
+            s["receipts"].as_array().unwrap().iter().any(is_join)
+        });
+        let rec = result["receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| is_join(r))
+            .unwrap();
+        let envelope: Value = serde_json::from_str(rec["request_json"].as_str().unwrap()).unwrap();
+        assert!(envelope["session_id"].is_string());
+        assert_eq!(envelope["expected_revision"], fresh["state"]["revision"]);
+        let payload = &envelope["payload"];
+        assert_eq!(payload["listener_keep_muted"], json!(keep_muted));
+        assert_eq!(payload["device_id"], "test-device");
+        assert_eq!(payload["controller"], controls);
+        for flag in ["takeover", "drift_correction"] {
+            assert_eq!(payload[flag], false);
+        }
     }
     let state = owner.state();
     assert!(state.session_id.is_none() && state.output_consented && state.muted);

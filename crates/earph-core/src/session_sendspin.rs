@@ -453,6 +453,7 @@ impl Session {
             // Core refuses the worker's closed observation once this session ends,
             // so Core drops the anchor here as the worker does when it closes.
             observation.phase = SendspinTransportPhase::Closed;
+            observation.meter = None;
             observation.upstream = SendspinUpstream {
                 controller: connection.fence.controller,
                 ..Default::default()
@@ -633,9 +634,16 @@ impl Session {
             connection.prepared = prepared;
         }
     }
-    /// True when this observation offers other upstream commands or another seek range than the adopted one.
+    /// Fence actions against changes in both available commands and reported queue modes.
     fn sendspin_offer_changes(&self, observation: &SendspinSourceObservation) -> bool {
-        let offer = |upstream: SendspinUpstream| (upstream.commands, upstream.seek_max_ms);
+        let offer = |upstream: SendspinUpstream| {
+            (
+                upstream.commands,
+                upstream.seek_max_ms,
+                upstream.shuffle,
+                upstream.repeat,
+            )
+        };
         let adopted = self.sendspin.connection.as_ref();
         let adopted = adopted.and_then(|connection| connection.observation);
         offer(adopted.map(|adopted| adopted.upstream).unwrap_or_default())

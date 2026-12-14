@@ -1,7 +1,7 @@
 // ABOUTME: Receives one negotiated album-art channel on an authenticated Sendspin connection.
 // ABOUTME: Bounds in-memory PNG decoding and displays completed artwork on the server clock.
 use earph_core::queue::TrackCover;
-use image::{ImageFormat, ImageReader, Limits};
+use image::{DynamicImage, ImageFormat, ImageReader, Limits};
 use serde_json::{Value, json};
 use std::{io::Cursor, sync::Arc};
 
@@ -10,13 +10,16 @@ const MAX_MESSAGE: usize = 65_519;
 const MAX_IMAGE: usize = 256 * 1024;
 const DECODE_BYTES: usize = 512 * 1024;
 const DISPLAY_SIDE: u32 = 256;
+// Allow for the streaming PNG encoder's 12-bit literals on noisy RGBA pixels.
+const FALLBACK_SIDE: u32 = 208;
+const _: () = assert!(DISPLAY_SIDE <= TrackCover::MAX_DETAIL_SIDE);
+const _: () = assert!(DISPLAY_SIDE as usize * DISPLAY_SIDE as usize * 8 <= DECODE_BYTES);
 const THUMBNAIL_BYTES: usize = TrackCover::SIDE as usize * TrackCover::SIDE as usize * 4;
 const COVER_TEXT_BYTES: usize =
     (THUMBNAIL_BYTES.div_ceil(3) + TrackCover::MAX_DETAIL_BYTES.div_ceil(3)) * 4;
-// Decoding holds the transfer, the PNG reader and at most one 16-bit RGBA image.
-// The reader and transfer drop before thumbnailing and encoding begin.
-const DECODE_PEAK: usize =
-    MAX_IMAGE + DECODE_BYTES + DISPLAY_SIDE as usize * DISPLAY_SIDE as usize * 8;
+// ImageReader reserves the decoded image against max_alloc. The PNG reader has its own equal limit.
+// This fits 256-square RGBA16. Oversized decoded frames fail before allocation.
+const DECODE_PEAK: usize = MAX_IMAGE + 2 * DECODE_BYTES;
 const ENCODE_PEAK: usize =
     DISPLAY_SIDE as usize * DISPLAY_SIDE as usize * 4 + TrackCover::MAX_DETAIL_BYTES + 64 * 1024;
 const _: () = assert!(ENCODE_PEAK <= DECODE_PEAK);
@@ -26,13 +29,18 @@ const _: () = assert!(MAX_IMAGE <= COVER_TEXT_BYTES);
 /// Charge one decode workspace and the current, scheduled and last published covers.
 pub const MEMORY_BYTES: usize = DECODE_PEAK + 3 * COVER_TEXT_BYTES + 32 * 1024;
 
-/// The one display format that this player requests and accepts.
+/// Request one square PNG channel. A server may announce a smaller square in stream/start.
 pub fn channel_state() -> Value {
     json!({"channels": [{"source": "album", "format": "png", "width": DISPLAY_SIDE, "height": DISPLAY_SIDE}]})
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ArtworkError;
+
+pub(super) struct AlbumImage {
+    side: u32,
+    bytes: Vec<u8>,
+}
 
 struct Transfer {
     at: i64,
@@ -49,7 +57,7 @@ enum Pending {
 
 #[derive(Default)]
 pub struct ArtworkReceiver {
-    active: bool,
+    side: Option<u32>,
     transfer: Option<Transfer>,
     pending: Option<Pending>,
     displayed: Option<Arc<TrackCover>>,
@@ -59,16 +67,23 @@ impl ArtworkReceiver {
     pub fn start(&mut self, config: &Value) -> Result<(), ArtworkError> {
         let channels = config["channels"].as_array().ok_or(ArtworkError)?;
         let channel = channels.first().ok_or(ArtworkError)?;
+        let side = channel["width"].as_u64().ok_or(ArtworkError)?;
         if channels.len() > 4
             || channels[1..].iter().any(|other| other["source"] != "none")
             || channel["source"] != "album"
             || channel["format"] != "png"
-            || channel["width"].as_u64() != Some(u64::from(DISPLAY_SIDE))
-            || channel["height"].as_u64() != Some(u64::from(DISPLAY_SIDE))
+            || !(1..=u64::from(DISPLAY_SIDE)).contains(&side)
+            || channel["height"].as_u64() != Some(side)
         {
             return Err(ArtworkError);
         }
-        self.active = true;
+        if self.side != Some(side as u32) {
+            if self.transfer.is_some() {
+                return Err(ArtworkError);
+            }
+            self.pending = None;
+            self.side = Some(side as u32);
+        }
         Ok(())
     }
 
@@ -82,15 +97,15 @@ impl ArtworkReceiver {
 
     pub fn receive(&mut self, id: u8, body: &[u8]) -> Result<(), ArtworkError> {
         self.receive_record(id, body)?;
-        if let Some(bytes) = self.take_encoded() {
-            self.finish_decode(decode(bytes));
+        if let Some(image) = self.take_encoded() {
+            self.finish_decode(decode(image));
         }
         Ok(())
     }
 
     /// The socket reader handles framing here and delegates completed images to its worker.
     pub(super) fn receive_record(&mut self, id: u8, body: &[u8]) -> Result<(), ArtworkError> {
-        if !self.active || id != CHANNEL || body.len() >= MAX_MESSAGE {
+        if self.side.is_none() || id != CHANNEL || body.len() >= MAX_MESSAGE {
             return Err(ArtworkError);
         }
         match body {
@@ -134,13 +149,14 @@ impl ArtworkReceiver {
         Ok(())
     }
 
-    pub(super) fn take_encoded(&mut self) -> Option<Vec<u8>> {
+    pub(super) fn take_encoded(&mut self) -> Option<AlbumImage> {
+        let side = self.side?;
         let Some(Pending::Encoded(at, bytes)) = &mut self.pending else {
             return None;
         };
         let bytes = std::mem::take(bytes);
         self.pending = Some(Pending::Decoding(*at));
-        Some(bytes)
+        Some(AlbumImage { side, bytes })
     }
 
     pub(super) fn finish_decode(&mut self, cover: Option<TrackCover>) {
@@ -163,25 +179,34 @@ impl ArtworkReceiver {
     }
 }
 
-pub(super) fn decode(bytes: Vec<u8>) -> Option<TrackCover> {
+pub(super) fn decode(AlbumImage { side, bytes }: AlbumImage) -> Option<TrackCover> {
     let mut reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Png);
     let mut limits = Limits::default();
-    limits.max_image_width = Some(DISPLAY_SIDE);
-    limits.max_image_height = Some(DISPLAY_SIDE);
+    limits.max_image_width = Some(side);
+    limits.max_image_height = Some(side);
     limits.max_alloc = Some(DECODE_BYTES as u64);
     reader.limits(limits);
     let image = reader.decode().ok()?;
-    if image.width() != DISPLAY_SIDE || image.height() != DISPLAY_SIDE {
+    if image.width() != side || image.height() != side {
         return None;
+    }
+    if side <= u32::from(TrackCover::SIDE) {
+        return TrackCover::from_pixels(side as u16, side as u16, &image.into_rgba8());
     }
     let thumbnail = image.thumbnail_exact(u32::from(TrackCover::SIDE), u32::from(TrackCover::SIDE));
     let cover =
         TrackCover::from_pixels(TrackCover::SIDE, TrackCover::SIDE, &thumbnail.into_rgba8())?;
     // Encode only decoded pixels so source metadata cannot enter the cover response.
-    let pixels = if image.color().has_alpha() {
-        image.into_rgba8().into_raw()
+    let detail = if image.color().has_alpha() {
+        DynamicImage::ImageRgba8(image.into_rgba8())
     } else {
-        image.into_rgb8().into_raw()
+        DynamicImage::ImageRgb8(image.into_rgb8())
     };
-    Some(cover.with_detail_pixels(&pixels, DISPLAY_SIDE, DISPLAY_SIDE))
+    let cover = cover.with_detail_pixels(detail.as_bytes(), side, side);
+    if cover.detail_png.is_some() || side <= FALLBACK_SIDE {
+        return Some(cover);
+    }
+    let reduced = detail.thumbnail_exact(FALLBACK_SIDE, FALLBACK_SIDE);
+    drop(detail);
+    Some(cover.with_detail_pixels(reduced.as_bytes(), FALLBACK_SIDE, FALLBACK_SIDE))
 }

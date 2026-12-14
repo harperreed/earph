@@ -27,6 +27,11 @@ fn each_command_encodes_the_exact_controller_object() {
         (ControllerCommand::Stop, "stop"),
         (ControllerCommand::Next, "next"),
         (ControllerCommand::Previous, "previous"),
+        (ControllerCommand::Shuffle, "shuffle"),
+        (ControllerCommand::Unshuffle, "unshuffle"),
+        (ControllerCommand::RepeatOff, "repeat_off"),
+        (ControllerCommand::RepeatOne, "repeat_one"),
+        (ControllerCommand::RepeatAll, "repeat_all"),
     ] {
         assert_eq!(command.name(), name);
         assert_eq!(
@@ -65,6 +70,37 @@ fn the_state_offers_only_the_commands_that_the_server_listed() {
     assert_eq!(offered.names().collect::<Vec<_>>(), ["play", "next"]);
     assert_eq!(offered.seek_max_ms(), None);
     assert_eq!(ControllerState::default().names().count(), 0);
+}
+
+#[test]
+fn server_queue_modes_are_offered_individually() {
+    let modes = [
+        "shuffle",
+        "unshuffle",
+        "repeat_off",
+        "repeat_one",
+        "repeat_all",
+    ];
+    for name in modes {
+        let offer = state(json!({"supported_commands":[name, "volume", "unknown"]}))
+            .unwrap()
+            .unwrap();
+        assert_eq!(offer.names().collect::<Vec<_>>(), [name]);
+        assert_eq!((offer.shuffle, offer.repeat), (None, None));
+    }
+    let unknown = state(json!({"supported_commands":["play"],"repeat":"unknown","shuffle":"true"}))
+        .unwrap()
+        .unwrap();
+    assert_eq!((unknown.shuffle, unknown.repeat), (None, None));
+    assert!(unknown.offers(ControllerCommand::Play));
+    let modes = state(json!({"supported_commands":[],"repeat":"all","shuffle":true}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (modes.shuffle, modes.repeat),
+        (Some(true), Some(RepeatMode::All))
+    );
+    assert_eq!(modes.names().count(), 0);
 }
 
 #[test]

@@ -224,6 +224,10 @@ pub struct SendspinUpstreamView {
     pub controller: bool,
     pub commands: Vec<earph_core::sendspin_control::SendspinUpstreamCommand>,
     pub seek_max_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shuffle: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<earph_core::sendspin_control::SendspinRepeat>,
 }
 impl SendspinUpstreamView {
     pub(crate) fn offers(
@@ -234,10 +238,43 @@ impl SendspinUpstreamView {
     }
 }
 
+/// Only the active graph can report quantizer saturation for this stream.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub struct SendspinProcessingView {
+    pub graph_epoch: u64,
+    pub saturation_count: u64,
+}
+
+/// Scheduling errors describe the local stream, independent of server clock synchronization.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub struct SendspinTimingView {
+    pub anchored: bool,
+    pub last_error_us: Option<i64>,
+    pub drift_error_us: Option<i64>,
+    pub late_chunks: u64,
+    pub underruns: u64,
+}
+
 /// Format and submission facts from a Sendspin source. Older owners omit format facts.
 /// The receipt bytes retain the owner's full timing and controller observations.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct SendspinPlaybackObservationView {
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub processing: Option<SendspinProcessingView>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub timing: Option<SendspinTimingView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub server_volume: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub server_muted: Option<bool>,
     pub phase: SendspinTransportPhase,
     pub last_end: Option<SendspinConnectionEnd>,
     pub last_end_code: Option<u16>,
@@ -250,6 +287,12 @@ pub struct SendspinPlaybackObservationView {
     )]
     pub upstream: Option<SendspinUpstreamView>,
     pub submitted_frames: u64,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub meter: Option<earph_core::sendspin_source::SendspinMeter>,
     #[serde(
         default,
         deserialize_with = "present",

@@ -2,7 +2,7 @@
 // ABOUTME: Drops withdrawn roles and publishes only the current display across the worker boundary.
 use crate::sendspin::{
     DriverError,
-    artwork::{self, ArtworkReceiver},
+    artwork::{self, AlbumImage, ArtworkReceiver},
 };
 use earph_core::{queue::TrackCover, sendspin_control::SendspinNowPlaying};
 use earph_sendspin::{
@@ -22,14 +22,14 @@ pub(super) struct Receiver {
 }
 /// Owns one decode at a time for the connection, including across role changes.
 struct Decoder {
-    requests: Option<mpsc::SyncSender<Vec<u8>>>,
+    requests: Option<mpsc::SyncSender<AlbumImage>>,
     results: mpsc::Receiver<Option<TrackCover>>,
     thread: Option<thread::JoinHandle<()>>,
     busy: bool,
 }
 impl Decoder {
     fn start(
-        decode: impl Fn(Vec<u8>) -> Option<TrackCover> + Send + 'static,
+        decode: impl Fn(AlbumImage) -> Option<TrackCover> + Send + 'static,
     ) -> std::io::Result<Self> {
         let (requests, jobs) = mpsc::sync_channel(1);
         let (completed, results) = mpsc::sync_channel(1);

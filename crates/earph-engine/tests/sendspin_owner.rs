@@ -1687,6 +1687,10 @@ mod linux {
         assert_eq!(state["seekable"], false);
         assert_eq!(state["audible_position_frames"], Value::Null);
         assert_eq!(state["sendspin_playback"]["phase"], "streaming");
+        let meter = &state["sendspin_playback"]["meter"];
+        assert_eq!(meter["bands_dbfs"].as_array().map(Vec::len), Some(40));
+        assert_eq!(meter["rms_dbfs"].as_array().map(Vec::len), Some(2));
+        assert_eq!(meter["peak_dbfs"].as_array().map(Vec::len), Some(2));
         let resume = bench.command(json!({"method":"sessions.resume"}), None);
         assert_eq!(
             resume["error"]["code"], "CAPABILITY_UNSUPPORTED",
@@ -1696,6 +1700,7 @@ mod linux {
         bench.serve(&mut peer, "the stream end returns to buffering", |bench| {
             bench.state()["transport"] == "buffering"
         });
+        assert!(bench.state()["sendspin_playback"].get("meter").is_none());
         // A closed server would start a reconnect, and a new output open truncates the capture.
         bench.end("sessions.stop");
         assert_eq!(bench.state()["error"], Value::Null);
@@ -2296,21 +2301,38 @@ mod linux {
         // The server adds the controller role and says what it takes. The player declares its state again.
         let declared = peer.activate_roles(json!(["player@v1", "controller@v1"]));
         assert_eq!(declared["available"], true, "{declared}");
-        let all = ["play", "pause", "stop", "next", "previous", "seek"];
+        let all = [
+            "play",
+            "pause",
+            "stop",
+            "next",
+            "previous",
+            "seek",
+            "shuffle",
+            "unshuffle",
+            "repeat_off",
+            "repeat_one",
+            "repeat_all",
+        ];
         peer.controller_state(
-            &[all.as_slice(), &["volume", "shuffle"]].concat(),
+            &[all.as_slice(), &["volume", "switch"]].concat(),
             Some(240_000),
         );
         bench.serve(&mut peer, "the owner shows the offered commands", |bench| {
-            offered(bench)["commands"] == json!(all)
+            offered(bench)["seek_max_ms"] == 240_000
         });
-        assert_eq!(offered(&bench)["seek_max_ms"], 240_000);
+        assert_eq!(offered(&bench)["commands"], json!(all));
         let commands = [
             json!({"command":"pause"}),
             json!({"command":"play"}),
             json!({"command":"next"}),
             json!({"command":"previous"}),
             json!({"command":"seek","position_ms":61_000}),
+            json!({"command":"shuffle"}),
+            json!({"command":"unshuffle"}),
+            json!({"command":"repeat_off"}),
+            json!({"command":"repeat_one"}),
+            json!({"command":"repeat_all"}),
             json!({"command":"stop"}),
         ];
         for command in &commands {
@@ -2330,8 +2352,18 @@ mod linux {
         let counted = offered(&bench);
         assert_eq!(
             (&counted["sent"], &counted["unsent"]),
-            (&json!(6), &json!(0))
+            (&json!(commands.len()), &json!(0))
         );
+        // A sent command never confirms a server mode. Only a new server state can do that.
+        assert_eq!(counted["shuffle"], false);
+        assert_eq!(counted["repeat"], "off");
+        let before = state["revision"].as_u64().unwrap();
+        peer.controller_object(json!({"supported_commands":all, "seek_max_ms":240_000,
+            "repeat":"one", "shuffle":true, "volume":100, "muted":false}));
+        bench.serve(&mut peer, "the owner shows the new queue modes", |bench| {
+            offered(bench)["shuffle"] == true && offered(bench)["repeat"] == "one"
+        });
+        assert!(bench.state()["revision"].as_u64().unwrap() > before);
         // The server withdraws what a live stream cannot do. The owner refuses those at once.
         peer.controller_state(&["stop"], None);
         bench.serve(&mut peer, "the owner shows the smaller offer", |bench| {
@@ -2339,6 +2371,8 @@ mod linux {
         });
         refused(json!({"command":"next"}));
         refused(json!({"command":"seek","position_ms":0}));
+        refused(json!({"command":"shuffle"}));
+        refused(json!({"command":"repeat_all"}));
         // Earph's own stop stays local. It ends the session at once and says the user's reason.
         bench.apply(json!({"method":"sessions.stop"}));
         let goodbye = peer.serve_to_close("the stop ends the connection");

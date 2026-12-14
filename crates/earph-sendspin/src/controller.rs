@@ -34,9 +34,26 @@ pub enum ControllerCommand {
     Seek {
         position_ms: u64,
     },
+    Shuffle,
+    Unshuffle,
+    RepeatOff,
+    RepeatOne,
+    RepeatAll,
 }
 /// The command names in the order that an offer lists them.
-const NAMES: [&str; 6] = ["play", "pause", "stop", "next", "previous", "seek"];
+const NAMES: [&str; 11] = [
+    "play",
+    "pause",
+    "stop",
+    "next",
+    "previous",
+    "seek",
+    "shuffle",
+    "unshuffle",
+    "repeat_off",
+    "repeat_one",
+    "repeat_all",
+];
 impl ControllerCommand {
     fn index(self) -> usize {
         match self {
@@ -46,6 +63,11 @@ impl ControllerCommand {
             Self::Next => 3,
             Self::Previous => 4,
             Self::Seek { .. } => 5,
+            Self::Shuffle => 6,
+            Self::Unshuffle => 7,
+            Self::RepeatOff => 8,
+            Self::RepeatOne => 9,
+            Self::RepeatAll => 10,
         }
     }
     /// The `command` value of the specification.
@@ -62,12 +84,21 @@ impl ControllerCommand {
     }
 }
 
-/// The latest controller state of the server, reduced to the commands that this client sends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RepeatMode {
+    Off,
+    One,
+    All,
+}
+
+/// The server reports its queue modes separately from the commands it accepts.
 /// The default offers nothing, as a connection without a controller state does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ControllerState {
-    offered: u8,
+    offered: u16,
     seek_max_ms: Option<u64>,
+    pub shuffle: Option<bool>,
+    pub repeat: Option<RepeatMode>,
 }
 impl ControllerState {
     /// Reads the controller object of a `server/state`.
@@ -114,6 +145,13 @@ impl ControllerState {
         Ok(Self {
             offered,
             seek_max_ms,
+            shuffle: controller.get("shuffle").and_then(Value::as_bool),
+            repeat: match controller.get("repeat").and_then(Value::as_str) {
+                Some("off") => Some(RepeatMode::Off),
+                Some("one") => Some(RepeatMode::One),
+                Some("all") => Some(RepeatMode::All),
+                _ => None,
+            },
         })
     }
     /// Whether the server takes this command now. A seek must lie inside the declared range.

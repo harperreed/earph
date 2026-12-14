@@ -918,8 +918,16 @@ pub enum ReceiptStatus {
     Cancelled,
     Failed,
 }
+
+// Every cached receipt carries this enum. Keep the inline cost bounded even as variants change.
+const _: () = assert!(size_of::<QueryResult>() <= 664);
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "the public Sendspin variant takes an inline snapshot and callers match it by value"
+)]
 pub enum QueryResult {
     SignalPath(Arc<crate::diagnostics::SignalPathRead>),
     FixedArming(Arc<crate::diagnostics::FixedArmingRead>),

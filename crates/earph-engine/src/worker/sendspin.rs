@@ -24,6 +24,8 @@ use earph_sendspin::{
 };
 use std::sync::atomic::AtomicU64;
 
+mod meter;
+
 /// The declared player state, the timeline, and the scheduler use one constant external output delay.
 /// No measurement of the path after the backend exists, so this delay is zero.
 const OUTPUT_DELAY_MS: u32 = 0;
@@ -414,6 +416,7 @@ pub(super) struct SendspinPlayback<C: PlaybackClock = MonotonicDomain> {
     sequence: u64,
     submitted_frames: u64,
     shared: Arc<SendspinProgress>,
+    meter: meter::Meter,
     published: SendspinSourceObservation,
     events: SyncSender<Event>,
 }
@@ -576,6 +579,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             sequence: 0,
             submitted_frames: 0,
             shared,
+            meter: meter::Meter::new(),
             published,
             events: events.clone(),
             settings,
@@ -814,6 +818,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
 
     /// Drops filter history after a discontinuity without changing the connection epoch.
     fn reset_filter(&mut self) -> Result<(), EngineError> {
+        self.meter.reset();
         if let Some(render) = self
             .pipeline
             .as_mut()
@@ -945,6 +950,10 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             },
             processing: self
                 .processing
+                .filter(|_| phase == SendspinTransportPhase::Streaming),
+            meter: self
+                .meter
+                .reading
                 .filter(|_| phase == SendspinTransportPhase::Streaming),
             timing: SendspinTiming {
                 qualification: match facts.qualification {
@@ -1202,6 +1211,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         self.backend = output.observation().map(Arc::new);
         self.output = output;
         self.period = period;
+        self.meter.reset();
         self.stage = stage;
         if self.state != state {
             self.state = state;
@@ -1677,6 +1687,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
                 self.primed = true;
                 let now_us = self.clock.now_us()?;
                 self.pacer.accepted(now_us, frames as u64);
+                self.meter.accept(&self.period, offset, frames);
                 match self.span {
                     Span::Repeat => self.correction_repeated_frames += frames as u64,
                     // The chunk's audio now follows the audio before it, without the skipped frames.

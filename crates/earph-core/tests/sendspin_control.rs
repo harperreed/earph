@@ -817,11 +817,16 @@ fn a_restored_owner_has_no_sendspin_session_and_a_disconnected_source() {
 /// The worker's own closed observation arrives after Core released the session, so Core refuses it.
 #[test]
 fn a_stopped_stream_reports_a_closed_source_without_an_anchor() {
-    use earph_core::sendspin_source::SendspinTiming;
+    use earph_core::sendspin_source::{SendspinMeter, SendspinTiming};
     let mut session = started();
     report(&mut session, SendspinTransportPhase::Streaming, 960, None);
     let generation = session.sendspin_connection().unwrap().generation;
     let mut streaming = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 4800);
+    streaming.meter = Some(SendspinMeter {
+        bands_dbfs: [-35; 40],
+        rms_dbfs: [-20; 2],
+        peak_dbfs: [-17; 2],
+    });
     streaming.timing = SendspinTiming {
         anchored: true,
         start_error_us: Some(-40),
@@ -839,6 +844,7 @@ fn a_stopped_stream_reports_a_closed_source_without_an_anchor() {
     );
     let playback = serde_json::to_value(session.snapshot()).unwrap()["sendspin_playback"].clone();
     assert_eq!(playback["phase"], "closed");
+    assert!(playback.get("meter").is_none());
     assert_eq!(playback["timing"]["anchored"], false);
     assert_eq!(playback["timing"]["start_error_us"], Value::Null);
     // Cumulative facts stay readable.
@@ -1218,14 +1224,25 @@ fn refused(session: &mut Session, id: &str, payload: Value, code: ErrorCode) {
 
 #[test]
 fn upstream_commands_go_to_the_server_only_while_it_offers_them_and_leave_the_local_queue_alone() {
-    use SendspinUpstreamCommand::{Next, Pause, Play, Previous, Seek, Stop};
+    use SendspinUpstreamCommand::{Seek, Stop};
     const UNSUPPORTED: ErrorCode = ErrorCode::CapabilityUnsupported;
-    let all = [Play, Pause, Stop, Next, Previous, Seek];
+    let all = SendspinUpstreamCommand::ALL;
     let mut session = controlled();
     let generation = session.sendspin_connection().unwrap().generation;
     report(&mut session, SendspinTransportPhase::Streaming, 0, None);
     // The server has offered nothing yet, so every command is refused with a typed error.
-    for command in ["play", "pause", "stop", "next", "previous"] {
+    for command in [
+        "play",
+        "pause",
+        "stop",
+        "next",
+        "previous",
+        "shuffle",
+        "unshuffle",
+        "repeat_off",
+        "repeat_one",
+        "repeat_all",
+    ] {
         let id = format!("early-{command}");
         refused(&mut session, &id, upstream(command), UNSUPPORTED);
     }
@@ -1233,7 +1250,8 @@ fn upstream_commands_go_to_the_server_only_while_it_offers_them_and_leave_the_lo
     let state = serde_json::to_value(session.snapshot()).unwrap();
     assert_eq!(
         state["sendspin_playback"]["upstream"],
-        json!({"controller":true,"commands":["play","pause","stop","next","previous","seek"],
+        json!({"controller":true,"commands":["play","pause","stop","next","previous","seek",
+            "shuffle","unshuffle","repeat_off","repeat_one","repeat_all"],
             "seek_max_ms":180_000,"sent":0,"unsent":0,"malformed_offers":0})
     );
     let queue = session.queue_snapshot();
@@ -1259,7 +1277,7 @@ fn upstream_commands_go_to_the_server_only_while_it_offers_them_and_leave_the_lo
     let mut after = session.snapshot();
     assert_eq!(session.queue_snapshot(), queue);
     assert_eq!(after.active_entry_id, None);
-    assert_eq!(after.revision, before.revision + 6);
+    assert_eq!(after.revision, before.revision + all.len() as u64);
     (after.revision, after.event_sequence) = (before.revision, before.event_sequence);
     assert_eq!(after, before);
     refused(&mut session, "far", seek(180_001), UNSUPPORTED);

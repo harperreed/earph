@@ -2171,7 +2171,8 @@ impl GuiController {
                         device_id,
                         takeover: false,
                         drift_correction: false,
-                        controller: false,
+                        // Only the native listener sends a mute preference. Both choices request controls.
+                        controller: listener_keep_muted.is_some(),
                         listener_keep_muted,
                     },
                 )
