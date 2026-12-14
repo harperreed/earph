@@ -69,6 +69,15 @@ struct ListenerViewTests {
         let signal = "listener-signal"
         let expected = streaming ? ["Signal", "Source", "Stream", "This Mac", "Output"] : ["Session", "Sendspin", "Ready", "Signal"]
         let height: CGFloat = streaming ? 562 : 264
+        // The popover exposes the native scroll area without SwiftUI's accessibility identifier.
+        func scrollArea(in view: NSView) -> NSScrollView? {
+            if view.isHiddenOrHasHiddenAncestor { return nil }
+            if let scroll = view as? NSScrollView { return scroll }
+            for child in view.subviews {
+                if let scroll = scrollArea(in: child) { return scroll }
+            }
+            return nil
+        }
         let existing = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
         try clickOwnedControl(signal, in: window)
         var inspector: NSWindow?
@@ -79,7 +88,9 @@ struct ListenerViewTests {
                 guard let view = panel.contentView else { continue }
                 let text = try recognizedText(in: view).map(\.string).joined(separator: " ")
                 if expected.allSatisfy(text.contains) {
-                    let bounds = try ownedControlRect("listener-inspector", in: panel)
+                    guard let bounds = scrollArea(in: view)?.accessibilityFrame() else {
+                        throw ListenerViewCheck.missingLabel("Signal scroll area")
+                    }
                     guard abs(bounds.width - 432) < 1, abs(bounds.height - height) < 1 else {
                         throw ListenerViewCheck.missingLabel("Expected 432 by \(height) points of inspector content: \(bounds)")
                     }
@@ -99,7 +110,7 @@ struct ListenerViewTests {
         RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         let anotherInspector = NSApp.windows.contains { panel in
             panel.isVisible && !existing.contains(ObjectIdentifier(panel)) &&
-                (try? ownedControlRect("listener-inspector", in: panel)) != nil
+                panel.contentView.flatMap { scrollArea(in: $0) } != nil
         }
         guard !inspector.isVisible && !anotherInspector else { throw ListenerViewCheck.closeTimeout }
     }
@@ -196,19 +207,19 @@ struct ListenerViewTests {
                 "flags": .object(["connected": .bool(true), "attached": .bool(true), "control_edit_available": .bool(true)])
             ]).encoded())
             hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: current))
-            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+            // Decode and crossfade finish asynchronously. Only sample the artwork, never a tinted control.
+            let coverDeadline = Date().addingTimeInterval(3)
+            while true {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                let pixels = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
+                if let rgb = pixels.colorAt(x: pixels.pixelsWide / 2, y: pixels.pixelsHigh / 4)?.usingColorSpace(.sRGB),
+                   rgb.redComponent > 0.85, rgb.greenComponent < 0.1, rgb.blueComponent < 0.1 { break }
+                guard Date() < coverDeadline else { throw ListenerViewCheck.missingLabel("The server artwork did not render") }
+            }
             let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
             for item in ["Midnight Tide", "Luna Quartet", "After Hours", "1:23", "2:37"] {
                 guard labels.contains(item) else { throw ListenerViewCheck.missingLabel("Server track field \(item) in \(labels)") }
             }
-            let pixels = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
-            let hasCover = stride(from: 0, to: pixels.pixelsHigh, by: 8).contains { y in
-                stride(from: 0, to: pixels.pixelsWide, by: 8).contains { x in
-                    guard let rgb = pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
-                    return rgb.redComponent > 0.85 && rgb.greenComponent < 0.1 && rgb.blueComponent < 0.1
-                }
-            }
-            guard hasCover else { throw ListenerViewCheck.missingLabel("The server artwork did not render") }
             let button = muted ? "Unmute" : "Mute"
             _ = try ownedControlRect("listener-mute", in: window, label: button)
             if width == 480 { try checkInspector(window, streaming: true, capture: capture) }

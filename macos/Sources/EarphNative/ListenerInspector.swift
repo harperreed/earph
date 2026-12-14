@@ -56,7 +56,6 @@ struct ListenerInspector: View {
             if !solid { Rectangle().fill(.ultraThinMaterial) }
             palette.pop.color.opacity(solid ? 1 : 0.86)
         }
-        .accessibilityIdentifier("listener-inspector")
     }
 
     private func path(_ reading: ListenerReadings) -> some View {
