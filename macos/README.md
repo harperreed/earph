@@ -11,7 +11,19 @@ Earph Native is a SwiftUI Sendspin receiver. Music Assistant supplies the music 
 
 Earph tries the saved pairing when you open the app. **Waiting for music** means the receiver has joined. **Leave** disconnects the receiver. **Join** uses the saved pairing again.
 
-Use **Signal** to inspect the received and output formats. To switch devices during a session, choose **Leave**, select the device under **Output**, then **Join**. The volume and mute controls apply to Earph’s output. Transport controls depend on the commands the server offers.
+Open the Music Assistant menu above the artwork to leave or change the pairing.
+To change outputs during playback, leave the session, choose the device beside the volume slider, then join again.
+Mute and volume affect Earph’s output. **Stop on server** affects the Music Assistant group.
+
+The native receiver requests the Sendspin controller role on Join and retry.
+Music Assistant decides which controls are available. Space toggles playback. Command-Left and Command-Right skip tracks.
+Drag the track clock to seek when the server allows it. The queue stays in Music Assistant.
+The player waits for the server to confirm shuffle and repeat.
+
+Click the format below the album to open **Signal**. **Rate match** compares received and output PCM rates only.
+The server does not report the original file format or its processing chain.
+Timing measures local scheduling error. The spectrum and channel meters measure accepted audio before the DAC.
+Open **Technical details** for the full signal report.
 
 If the server forgot this Mac, open **Music Assistant Settings → More options → Pair again with this server**. If an older pairing lacks an address, enter the IP once. Earph remembers it for later launches.
 

@@ -8,10 +8,11 @@ struct EarphNativeApp: App {
     @NSApplicationDelegateAdaptor(ListenerApplicationDelegate.self) private var delegate
     var body: some Scene {
         Window("Earph Native", id: "listener") {
-            ListenerView(store: delegate.store).frame(minWidth: 400, minHeight: 380)
+            ListenerView(store: delegate.store).frame(minWidth: 380, maxWidth: 640, minHeight: 700)
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 900, height: 580)
+        .windowResizability(.contentSize)
+        .defaultSize(width: 480, height: 840)
         .commands { ListenerCommands(store: delegate.store) }
     }
 }

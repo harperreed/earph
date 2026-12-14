@@ -79,11 +79,7 @@ struct ListenerSignalSummary {
             processingDelay = nil
         }
         if kind == "sendspin" {
-            let stream = state["sendspin_playback"]
-            let filter = stream["processing"]
-            clipped = sendspin != nil && stream["phase"].string == "streaming"
-                && filter["graph_epoch"].uint != nil && filter["graph_epoch"] == state["graph_epoch"]
-                && (filter["saturation_count"].uint ?? 0) > 0
+            clipped = sendspin != nil && SendspinSignalFormats.clipped(state)
         } else {
             let sample = kind == "http_flac" ? state["network_playback"] : state["playback"]
             clipped = active && hasLiveObservation && (sample["processing"]["saturation_count"].uint.map { $0 > 0 }

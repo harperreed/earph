@@ -1,6 +1,5 @@
 // ABOUTME: Presents Music Assistant playback, receiver controls, and Core Audio outputs.
 // ABOUTME: Sends listener actions against the owner snapshot that supplied the visible controls.
-import CoreImage
 import SwiftUI
 
 struct ListenerView: View {
@@ -14,10 +13,6 @@ struct ListenerView: View {
 struct ListenerPanel: View {
     let actions: NativeActions
     @StateObject private var joinPresentation = ListenerJoinPresentation()
-    @State private var inspectorVisible = true
-    @State private var sidebarVisibility: NavigationSplitViewVisibility = .all
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
     private var outputPresentation: Binding<Bool> {
         Binding(get: { store.listenerOutputPresented }, set: { store.listenerOutputPresented = $0 })
     }
@@ -27,49 +22,293 @@ struct ListenerPanel: View {
     private var snapshot: NativeSnapshot? { actions.snapshot }
     private var state: JSONValue { snapshot?.state ?? .null }
 
+    @State private var artwork: ListenerArtwork?
+    @State private var showQueue = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var coverKey: ListenerCoverKey? { ListenerCoverKey(snapshot) }
+    private var current: ListenerArtwork? { artwork?.key == coverKey ? artwork : nil }
+    private var palette: ListenerPalette { coverKey == nil ? .neutral : artwork?.palette ?? .neutral }
+    private var playing: Bool { snapshot?.listenerServerStreaming == true }
+    private var joined: Bool { actions.flag("connected") && snapshot?.hasServerQueue == true }
+    private var track: JSONValue { playing ? state["sendspin_now_playing"] : .null }
+    private var upstream: JSONValue { joined ? state["sendspin_playback"]["upstream"] : .null }
+
     var body: some View {
         GeometryReader { space in
-            VStack(alignment: .leading, spacing: 0) {
-                if space.size.width >= 740 {
-                    NavigationSplitView(columnVisibility: $sidebarVisibility) {
-                        sidebar
-                            .navigationSplitViewColumnWidth(min: 198, ideal: space.size.width >= 1100 ? 232 : 198, max: 248)
-                    } detail: {
-                        VStack(spacing: 0) {
-                            header(wide: space.size.width >= 1100)
-                                .popover(isPresented: outputPresentation, attachmentAnchor: .point(.leading)) {
-                                    ListenerOutputPicker(actions: actions)
-                                }
-                            Divider()
-                            HStack(spacing: 0) {
-                                listeningContent(compact: false)
-                                if inspectorVisible {
-                                    Divider()
-                                    ListenerInspector(actions: actions)
-                                        .frame(width: space.size.width >= 1100 ? 264 : 204)
-                                }
-                            }
-                        }
-                        // Let the controls share the title bar while the sidebar holds the window buttons.
-                        .ignoresSafeArea(.container, edges: sidebarVisibility == .detailOnly ? [] : .top)
-                    }.navigationSplitViewStyle(.balanced)
-                } else {
-                    VStack(spacing: 0) {
-                        compactHeader.padding(.leading, space.safeAreaInsets.top > 0 ? 74 : 0)
-                        Divider()
-                        listeningContent(compact: true)
-                        Divider()
-                        musicAssistantRow.padding(.horizontal, 12).padding(.vertical, 6)
-                    }.ignoresSafeArea(.container, edges: .top)
-                }
-                notices
+            let block = min(360, max(320, space.size.height - space.size.width))
+            let height = max(0, space.size.height - block)
+            VStack(spacing: 0) {
+                hero(width: space.size.width, height: height).frame(maxWidth: .infinity).frame(height: height)
+                    .overlay(alignment: .top) { titleBar }
+                    .overlay(alignment: .bottom) { notices.background(palette.pop.color) }
+                controls(block, width: space.size.width)
             }
         }
-        .frame(minWidth: 400, minHeight: 380)
+        .ignoresSafeArea(.container, edges: .top)
+        .foregroundStyle(palette.text.color)
+        .tint(palette.accent.color)
+        .background(palette.ground.color)
+        .preferredColorScheme(.dark)
         .background { ListenerMusicAssistant(store: store, presentation: joinPresentation) }
-        .onChange(of: store.listenerJoinRequest) { _, request in
-            if request != nil { sidebarVisibility = .all }
+        .task(id: coverKey) {
+            guard let key = coverKey, let snapshot else { artwork = nil; return }
+            let result = await ListenerArtworkCache.shared.load(key, cover: snapshot.root["sendspin_cover"])
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { artwork = result }
         }
+    }
+
+    @ViewBuilder private func hero(width: CGFloat, height: CGFloat) -> some View {
+        if let current {
+            // In a short window the square can scroll independently. Keep transport and volume pinned.
+            ScrollView(.vertical) {
+                Image(current.image, scale: 1, label: Text("Album artwork"))
+                    .resizable().interpolation(.high).scaledToFit()
+                    .frame(width: width, height: width)
+            }
+            .defaultScrollAnchor(.center)
+            .scrollDisabled(height >= width)
+            .scrollIndicators(.hidden)
+        } else if playing {
+            let title = track["album"].trackText ?? track["title"].trackText ?? "Music Assistant"
+            ZStack {
+                palette.surface.color
+                Text(String(title.prefix(1))).font(.system(size: 196, weight: .bold, design: .serif))
+                    .foregroundStyle(palette.accent.color)
+                Text(title.uppercased()).font(.system(size: 11, weight: .semibold)).tracking(2)
+                    .lineLimit(1).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            }.accessibilityHidden(true)
+        } else {
+            VStack(spacing: 16) {
+                Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 52, weight: .light))
+                    .foregroundStyle(palette.accent.color).accessibilityHidden(true)
+                if joined {
+                    if state["sendspin_playback"]["phase"].string == "awaiting_stream" {
+                        Text("Select Earph in Music Assistant and play a track.")
+                    } else { Text(snapshot?.listenerConnectionLabel ?? "Music Assistant") }
+                } else {
+                    ListenerJoinSourceRow(actions: actions, presentation: joinPresentation, leave: stopSession)
+                        .frame(maxWidth: 290)
+                }
+            }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(palette.surface.color)
+        }
+    }
+
+    private var titleBar: some View {
+        let live = joined && ["streaming", "awaiting_stream"].contains(state["sendspin_playback"]["phase"].string ?? "")
+        let address = snapshot?.root["paired_setup"]["owned_target"]["server"].string
+        let host = address.flatMap { URLComponents(string: $0)?.host }
+        let solid = reduceTransparency || contrast == .increased
+        return HStack(spacing: 6) {
+            Spacer(minLength: 78)
+            Menu {
+                Text(snapshot?.listenerConnectionLabel ?? "Disconnected")
+                if joined {
+                    Button("Leave Music Assistant", action: stopSession).accessibilityIdentifier("listener-stop")
+                    if let command = snapshot?.serverQueueCommand(.stop) {
+                        Button("Stop on server") { actions.sendServerCommand(command) }.accessibilityIdentifier("listener-server-stop")
+                    }
+                    Divider()
+                }
+                Button("Music Assistant Settings…") { store.musicAssistantPresented = true }
+            } label: {
+                HStack(spacing: 7) {
+                    Circle().fill(live ? Color.green : palette.tertiary.color).frame(width: 7, height: 7)
+                    Text(host.map { "Music Assistant · " + $0 } ?? "Music Assistant").lineLimit(1).truncationMode(.tail)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 10))
+                }
+                .font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).frame(height: 32)
+                .background(palette.text.color.opacity(0.12), in: Capsule())
+                .frame(height: 44).contentShape(Rectangle())
+            }
+            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
+            .accessibilityIdentifier("listener-server").accessibilityValue(snapshot?.listenerConnectionLabel ?? "Disconnected")
+            Button { showQueue.toggle() } label: {
+                Image(systemName: "list.bullet").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel("Music Assistant queue").help("Music Assistant queue")
+            .popover(isPresented: $showQueue) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Music Assistant queue").font(.headline)
+                    if playing { titles }
+                    Text("View and edit the full queue in Music Assistant.").foregroundStyle(.secondary)
+                }.padding(20).frame(width: 300, alignment: .leading)
+            }
+        }.padding(.trailing, 12).frame(height: 52)
+            .background {
+                if !solid { ListenerTitleMaterial() }
+                palette.ground.color.opacity(solid ? 1 : 0.55)
+            }
+    }
+
+    private var status: String {
+        if snapshot?.hasServerQueue == true {
+            if !actions.flag("connected") { return "Player disconnected" }
+            switch state["sendspin_playback"]["phase"].string {
+            case "awaiting_stream": return "Waiting for music"
+            case "reconnecting": return "Reconnecting to Music Assistant…"
+            case "closed": return "Server session ended"
+            default: return "Connecting to Music Assistant…"
+            }
+        }
+        return "Music Assistant"
+    }
+
+    private var titles: some View {
+        let title = playing ? track["title"].trackText ?? "Server playback" : status
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 24, weight: .bold)).help(title)
+            if let artist = track["artist"].trackText {
+                Text(artist).font(.system(size: 16)).foregroundStyle(palette.secondary.color).help(artist)
+            }
+            if let album = track["album"].trackText {
+                Text(album).font(.system(size: 14)).foregroundStyle(palette.tertiary.color).help(album)
+            }
+            if !playing {
+                Text(joined ? "Music Assistant" : "Sendspin receiver").font(.system(size: 16)).foregroundStyle(palette.secondary.color)
+            }
+        }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func controls(_ height: CGFloat, width: CGFloat) -> some View {
+        let gap = (height - 240) / 6
+        return VStack(alignment: .leading, spacing: 0) {
+            ListenerTimeline(actions: actions, palette: palette)
+            titles.frame(height: 76, alignment: .leading).padding(.top, gap)
+            quality(width).padding(.top, gap - 6)
+            playbackButtons.padding(.top, gap - 2)
+            volumeButtons.padding(.top, gap - 6)
+        }
+        .padding(.top, gap).padding(.horizontal, 24)
+        .frame(height: height, alignment: .top)
+    }
+
+    private func chip<Content: View>(selected: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8)
+        return HStack(spacing: 6, content: content)
+            .font(.system(size: 12, weight: .medium)).lineLimit(1).padding(.horizontal, 10).frame(height: 32)
+            .background(selected ? palette.accent.color.opacity(0.18) : palette.surface.color, in: shape)
+            .overlay(shape.stroke(selected ? palette.accent.color : palette.border.color, lineWidth: selected ? 1 : 0.5))
+    }
+
+    private func quality(_ width: CGFloat) -> some View {
+        let reading = ListenerReadings(snapshot)
+        return HStack(spacing: 8) {
+            Button { showSignal.toggle() } label: {
+                chip(selected: showSignal) {
+                    Image(systemName: "waveform")
+                    Text(reading.format ?? "Signal").monospacedDigit()
+                    Image(systemName: showSignal ? "chevron.down" : "chevron.up").font(.system(size: 9))
+                }.frame(height: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("listener-signal")
+                .accessibilityLabel("Signal quality, \(reading.spokenFormat ?? "no live stream"). Show details.")
+                .popover(isPresented: $showSignal, attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
+                    ListenerInspector(actions: actions, palette: palette).frame(width: min(432, width - 24))
+                }
+            chip {
+                if reading.clipped { Image(systemName: "exclamationmark.triangle") }
+                Text(reading.status).foregroundStyle(palette.accent.color)
+            }
+            if let error = reading.timingError {
+                chip {
+                    Image(systemName: "clock")
+                    Text(error).font(.system(size: 12, design: .monospaced))
+                }.foregroundStyle(palette.secondary.color).help("Scheduling error since the latest stream anchor")
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Scheduling error \(error)")
+            }
+        }
+    }
+
+    private var playbackButtons: some View {
+        let pause = playing && state["transport"].string == "playing"
+        let offers = upstream["commands"].array
+        let shuffled = upstream["shuffle"].bool
+        let turnOff = shuffled || (upstream["shuffle"] == .null && offers.contains(.string("unshuffle"))
+                                   && !offers.contains(.string("shuffle")))
+        let repeatMode = upstream["repeat"].string
+        let repeated = repeatMode == "one" || repeatMode == "all"
+        return HStack(spacing: 20) {
+            transportButton(turnOff ? .unshuffle : .shuffle, title: turnOff ? "Turn shuffle off" : "Shuffle",
+                            icon: "shuffle", identifier: "listener-shuffle", active: shuffled)
+            transportButton(.previous, title: "Previous track", icon: "backward.end.fill", identifier: "listener-previous")
+                .keyboardShortcut(.leftArrow, modifiers: .command)
+            transportButton(pause ? .pause : .play, title: pause ? "Pause" : "Play",
+                            icon: pause ? "pause.fill" : "play.fill", identifier: "listener-play", primary: true)
+                .keyboardShortcut(.space, modifiers: [])
+            transportButton(.next, title: "Next track", icon: "forward.end.fill", identifier: "listener-next")
+                .keyboardShortcut(.rightArrow, modifiers: .command)
+            Menu {
+                repeatChoice(.repeatOff, "Off", selected: repeatMode == "off")
+                repeatChoice(.repeatAll, "Repeat all", selected: repeatMode == "all")
+                repeatChoice(.repeatOne, "Repeat one", selected: repeatMode == "one")
+            } label: {
+                Image(systemName: repeatMode == "one" ? "repeat.1" : "repeat")
+                    .font(.system(size: 17)).foregroundStyle(repeated ? palette.accent.color : palette.tertiary.color)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }.menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
+                .disabled(!joined || ![ServerQueueCommand.repeatOff, .repeatOne, .repeatAll].contains { snapshot?.serverQueueCommand($0) != nil })
+                .accessibilityLabel("Repeat").accessibilityValue(repeatMode ?? "Not reported")
+                .accessibilityIdentifier("listener-repeat")
+        }.frame(maxWidth: .infinity)
+    }
+
+    private func repeatChoice(_ action: ServerQueueCommand, _ name: String, selected: Bool) -> some View {
+        let command = snapshot?.serverQueueCommand(action)
+        return Button {
+            if let command { actions.sendServerCommand(command) }
+        } label: {
+            if selected { Label(name, systemImage: "checkmark") } else { Text(name) }
+        }.disabled(command == nil || selected)
+    }
+
+    private func transportButton(_ action: ServerQueueCommand, title: String, icon: String, identifier: String,
+                                 primary: Bool = false, active: Bool = false) -> some View {
+        let command = joined ? snapshot?.serverQueueCommand(action) : nil
+        let size: CGFloat = primary ? 56 : 44
+        return Button {
+            if let command { actions.sendServerCommand(command) }
+        } label: {
+            Image(systemName: icon).font(.system(size: primary ? 20 : 17, weight: .medium))
+                .foregroundStyle(primary ? palette.onAccent.color : (active ? palette.accent.color : palette.text.color))
+                .frame(width: size, height: size)
+                .background { if primary { Circle().fill(palette.accent.color) } }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(command == nil).accessibilityLabel(title).accessibilityIdentifier(identifier)
+        .help(command == nil ? "\(title) is unavailable from Music Assistant" : title)
+    }
+
+    private var volumeButtons: some View {
+        let output = snapshot?.listenerOutputName ?? "Output"
+        let volume = PlaybackVolume(snapshot: snapshot)
+        let unavailable = state["source"] != .null && snapshot?.hasServerQueue != true
+        return HStack(spacing: 10) {
+            EarphMuteButton(actions: actions).labelStyle(.iconOnly).buttonStyle(.plain)
+                .frame(width: 44, height: 44).padding(.leading, -14).accessibilityIdentifier("listener-mute")
+                .disabled(unavailable)
+            if let db = volume.decibels, let cap = volume.maximumDecibels, cap > -120, db <= cap {
+                PlaybackVolumeControl(store: store, sliderOnly: true).disabled(unavailable)
+                    .frame(maxWidth: .infinity)
+                Image(systemName: "speaker.wave.3").accessibilityHidden(true)
+            } else {
+                Text("Volume unavailable").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Rectangle().fill(palette.border.color).frame(width: 1, height: 20)
+            Button { store.listenerOutputPresented.toggle() } label: {
+                chip {
+                    Image(systemName: "hifispeaker")
+                    Text(output).truncationMode(.middle)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 10))
+                }.frame(maxWidth: 140).frame(height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help(output).accessibilityLabel("Output").accessibilityValue(output)
+            .accessibilityIdentifier("listener-output")
+            .popover(isPresented: outputPresentation) { ListenerOutputPicker(actions: actions) }
+        }
+        .font(.system(size: 12)).foregroundStyle(palette.secondary.color)
     }
 
     private var notices: some View {
@@ -108,68 +347,6 @@ struct ListenerPanel: View {
         }
     }
 
-    private func listeningContent(compact: Bool) -> some View {
-        VStack(spacing: 14) {
-            GeometryReader { area in
-                if let snapshot, snapshot.hasServerQueue {
-                    let featured = area.size.height >= 285
-                    let coverSize = min(340, area.size.width - 12, area.size.height - 140)
-                    ListenerServerNowPlaying(snapshot: snapshot, featured: featured, artworkSize: featured ? max(80, coverSize) : 62)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ContentUnavailableView {
-                        Label("Music Assistant receiver", systemImage: "hifispeaker")
-                    } description: {
-                        Text(store.listenerJoinRequest != nil ? (joinPresentation.status ?? "Joining Music Assistant…")
-                             : "Join Music Assistant to play music on this Mac.")
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            if compact { compactTransport }
-        }
-        .padding(compact ? 14 : 28)
-        .frame(maxWidth: 600).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            ListenerArtworkBackdrop(cover: snapshot?.listenerServerCover ?? .null,
-                                   reduceTransparency: reduceTransparency, contrast: contrast)
-                .equatable().allowsHitTesting(false).accessibilityHidden(true)
-        }
-    }
-
-    private var compactTransport: some View {
-        HStack(spacing: 8) {
-            playbackButtons
-            Spacer(minLength: 4)
-            volumeButtons
-        }
-    }
-
-    private var volumeButtons: some View {
-        HStack(spacing: 3) {
-            EarphMuteButton(actions: actions).labelStyle(.iconOnly).buttonStyle(.borderless).accessibilityIdentifier("listener-mute")
-            PlaybackVolumeControl(store: store, showsLevel: true, inlineLevel: true)
-        }.disabled(state["source"] != .null && snapshot?.hasServerQueue != true)
-    }
-
-    private var playbackButtons: some View {
-        let playing = snapshot?.hasServerQueue == true && state["transport"].string == "playing"
-        return ControlGroup {
-            transportButton(.previous, title: "Previous track", icon: "backward.end.fill", identifier: "listener-previous")
-            transportButton(playing ? .pause : .play, title: playing ? "Pause" : "Play",
-                            icon: playing ? "pause.fill" : "play.fill", identifier: "listener-play")
-                .keyboardShortcut(.space, modifiers: [])
-            transportButton(.next, title: "Next track", icon: "forward.end.fill", identifier: "listener-next")
-            transportButton(.stop, title: "Stop on server", icon: "stop.fill", identifier: "listener-server-stop")
-        }.labelStyle(.iconOnly).controlSize(.regular).fixedSize()
-    }
-
-    private func transportButton(_ action: ServerQueueCommand, title: String, icon: String, identifier: String) -> some View {
-        let command = snapshot?.flag("connected") == true ? snapshot?.serverQueueCommand(action) : nil
-        return Button(title, systemImage: icon) {
-            if let command { actions.sendServerCommand(command) }
-        }.disabled(command == nil).accessibilityIdentifier(identifier)
-    }
-
     private func stopSession() {
         guard snapshot?.hasServerQueue == true, actions.flag("connected"), state["owner_id"] != .null, let latest = store.snapshot,
               latest.flag("connected"), latest.state["owner_id"] == state["owner_id"],
@@ -178,138 +355,6 @@ struct ListenerPanel: View {
             return
         }
         actions.send("stop")
-    }
-}
-
-private extension NativeSnapshot {
-    var listenerServerCover: JSONValue {
-        listenerServerStreaming && state["sendspin_cover_id"] != .null ? root["sendspin_cover"] : .null
-    }
-}
-
-struct ListenerArtworkBackdrop: View, Equatable {
-    let cover: JSONValue
-    let reduceTransparency: Bool
-    let contrast: ColorSchemeContrast
-    private static let renderer = CIContext(options: [.useSoftwareRenderer: true])
-
-    private var blurredCover: CGImage? {
-        guard let cover = coverThumbnailImage(cover) else { return nil }
-        let source = CIImage(cgImage: cover)
-        let sigma = Double(min(cover.width, cover.height)) * 0.20
-        let blurred = source.clampedToExtent().applyingGaussianBlur(sigma: sigma)
-        return Self.renderer.createCGImage(blurred, from: source.extent)
-    }
-
-    var body: some View {
-        Color(nsColor: .windowBackgroundColor)
-            .background {
-                if reduceTransparency { Color.black }
-            }
-            .overlay {
-                if contrast == .standard, let image = blurredCover {
-                    GeometryReader { space in
-                        Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill()
-                            .frame(width: space.size.width, height: space.size.height)
-                            .clipped()
-                            .opacity(0.44)
-                    }
-                }
-            }
-    }
-}
-
-private struct ListenerServerNowPlaying: View {
-    let snapshot: NativeSnapshot
-    let featured: Bool
-    let artworkSize: CGFloat
-
-    var body: some View {
-        let state = snapshot.state
-        let connected = snapshot.flag("connected")
-        let phase = state["sendspin_playback"]["phase"].string
-        if snapshot.listenerServerStreaming {
-            playingRecord
-        } else {
-            let status = switch (connected, phase) {
-            case (false, _): "Player disconnected"
-            case (_, "awaiting_stream"): "Waiting for music"
-            case (_, "reconnecting"): "Reconnecting to Music Assistant…"
-            case (_, "closed"): "Server session ended"
-            default: "Connecting to Music Assistant…"
-            }
-            VStack(spacing: 8) {
-                if connected && phase != "awaiting_stream" && phase != "closed" {
-                    ProgressView().controlSize(.small)
-                }
-                Text(status).font(.title2.weight(.semibold))
-                if connected && phase == "awaiting_stream" {
-                    Text("Select Earph in Music Assistant and play a track.").foregroundStyle(.secondary)
-                }
-            }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private var playingRecord: some View {
-        let state = snapshot.state
-        let track = state["sendspin_now_playing"]
-        let title = track["title"].trackText ?? "Server playback"
-        return VStack(spacing: 16) {
-            ListenerRecordHeader(cover: snapshot.listenerServerCover, featured: featured, size: artworkSize) {
-                Text(title)
-                    .font(.title2.weight(.semibold)).lineLimit(2)
-                    .help(title)
-                if let artist = track["artist"].trackText { Text(artist).lineLimit(1).help(artist) }
-                if let album = track["album"].trackText {
-                    Text(album).font(.callout).foregroundStyle(.secondary).lineLimit(1).help(album)
-                }
-                if state["muted"].bool {
-                    Label("Muted in Earph", systemImage: "speaker.slash.fill").font(.callout).foregroundStyle(.secondary)
-                } else if track["title"].trackText != nil {
-                    Text("Music Assistant").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            if let timeline = PlaybackTimeline(snapshot) { ListenerTimeline(timeline: timeline) }
-        }.frame(maxWidth: .infinity)
-    }
-}
-
-private struct ListenerRecordHeader<Details: View>: View {
-    let cover: JSONValue
-    let featured: Bool
-    let size: CGFloat
-    @ViewBuilder let details: () -> Details
-
-    var body: some View {
-        let layout = featured ? AnyLayout(VStackLayout(alignment: .center, spacing: 16))
-                              : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
-        layout {
-            ListenerArtwork(thumbnail: cover, size: size).equatable()
-            VStack(alignment: featured ? .center : .leading, spacing: 4, content: details)
-                .multilineTextAlignment(featured ? .center : .leading)
-                .frame(maxWidth: .infinity, alignment: featured ? .center : .leading)
-        }
-    }
-}
-
-private struct ListenerArtwork: View, Equatable {
-    let thumbnail: JSONValue
-    let size: CGFloat
-
-    var body: some View {
-        Group {
-            if let image = albumCoverImage(thumbnail) {
-                Image(image, scale: 1, label: Text("Album artwork")).resizable().interpolation(.high).scaledToFit()
-            } else {
-                ZStack {
-                    Rectangle().fill(Color(nsColor: .underPageBackgroundColor))
-                    Image(systemName: "opticaldisc").resizable().scaledToFit()
-                        .foregroundStyle(.tertiary).padding(size * 0.14)
-                }.accessibilityHidden(true)
-            }
-        }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -366,167 +411,6 @@ struct ListenerOutputPicker: View {
         .onDisappear { scannedOwner = nil }
     }
 }
-
-extension NativeSnapshot {
-    var listenerConnectionLabel: String {
-        guard flag("connected") else { return "Disconnected" }
-        guard hasServerQueue else {
-            if serverPlaybackFailed { return "Connection closed" }
-            return serverJoinPending ? "Joining…" : "Ready"
-        }
-        switch state["sendspin_playback"]["phase"].string {
-        case "awaiting_stream": return "Waiting for music"
-        case "streaming": return state["muted"].bool ? "Muted in Earph" : "Streaming"
-        case "reconnecting": return "Reconnecting…"
-        case "closed": return "Connection closed"
-        default: return "Joining…"
-        }
-    }
-}
-
-private extension ListenerPanel {
-    var sidebar: some View {
-        VStack(spacing: 0) {
-            List {
-                Section("Source") {
-                    musicAssistantRow
-                }
-                Section {
-                    ForEach(snapshot?.listenerOutputs ?? [], id: \.identity) { device in
-                        let selected = snapshot?.isSelectedListenerOutput(device) == true
-                        let row = HStack {
-                            Label(device.name, systemImage: "hifispeaker").lineLimit(1)
-                            Spacer(minLength: 4)
-                            if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                        }.contentShape(Rectangle())
-                        if selected {
-                            row.accessibilityElement(children: .combine).accessibilityAddTraits(.isSelected)
-                        } else {
-                            Button { actions.chooseListenerOutput(device) } label: { row }
-                                .buttonStyle(.plain).disabled(snapshot?.canChooseListenerOutput != true)
-                                .help(device.name).accessibilityIdentifier("listener-device-" + device.id)
-                        }
-                    }
-                    if snapshot?.hasServerQueue == true {
-                        Text("Leave Music Assistant to change the output.").font(.caption).foregroundStyle(.secondary)
-                    }
-                    if snapshot?.listenerOutputs.isEmpty != false { Text(snapshot?.listenerOutputName ?? "No outputs listed").font(.callout).foregroundStyle(.secondary).lineLimit(1) }
-                } header: {
-                    HStack {
-                        Button("Output") { store.listenerOutputPresented.toggle() }
-                            .buttonStyle(.plain).accessibilityIdentifier("listener-output")
-                            .help("Choose audio output")
-                        Spacer()
-                        Button("Refresh outputs", systemImage: "arrow.clockwise") { actions.discoverListenerOutputs() }
-                            .labelStyle(.iconOnly).buttonStyle(.borderless)
-                            .disabled(snapshot?.canDiscoverListenerOutputs != true)
-                    }
-                }
-            }
-            .listStyle(.sidebar)
-            HStack(spacing: 6) {
-                Image(systemName: actions.flag("connected") ? "circle.fill" : "circle")
-                    .font(.system(size: 7)).foregroundStyle(actions.flag("connected") ? Color.green : Color.secondary)
-                Text(actions.flag("connected") ? "Engine running" : "Engine disconnected").font(.caption)
-                Spacer()
-            }.foregroundStyle(.secondary).padding(12)
-        }
-    }
-
-    var outputButton: some View {
-        Button { store.listenerOutputPresented.toggle() } label: {
-            Label(snapshot?.listenerOutputName ?? "Choose Output…", systemImage: "hifispeaker")
-                .lineLimit(1).truncationMode(.middle)
-        }.accessibilityLabel("Output").accessibilityIdentifier("listener-output")
-            .help(snapshot?.listenerOutputName ?? "Choose audio output")
-            .popover(isPresented: outputPresentation) { ListenerOutputPicker(actions: actions) }
-    }
-
-    var musicAssistantRow: some View {
-        ListenerJoinSourceRow(actions: actions, presentation: joinPresentation, leave: stopSession)
-    }
-
-    var compactHeader: some View {
-        HStack(spacing: 10) {
-            outputButton
-            Spacer(minLength: 4)
-            Button("Signal", systemImage: "waveform.path") { showSignal.toggle() }
-                .accessibilityIdentifier("listener-signal")
-                .popover(isPresented: $showSignal) { ListenerInspector(actions: actions).frame(width: 330, height: 360) }
-        }.buttonStyle(.borderless).padding(.horizontal, 14).frame(height: 32)
-    }
-
-    func header(wide: Bool) -> some View {
-        HStack(spacing: wide ? 14 : 8) {
-            if wide {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Now Playing").font(.headline)
-                    Text("Music Assistant")
-                        .font(.caption).foregroundStyle(.secondary)
-                }.fixedSize()
-            }
-            playbackButtons
-            trackWell(wide: wide)
-            volumeButtons.fixedSize()
-            Button("Show or hide inspector", systemImage: "sidebar.right") { inspectorVisible.toggle() }
-                .labelStyle(.iconOnly).accessibilityValue(inspectorVisible ? "Shown" : "Hidden")
-                .accessibilityIdentifier("listener-inspector-toggle")
-        }
-        .buttonStyle(.borderless).padding(.horizontal, wide ? 15 : 10).frame(height: 53)
-    }
-
-    var currentFormat: String? {
-        guard snapshot?.listenerServerStreaming == true else { return nil }
-        let format = state["sendspin_playback"]["received_format"]["format"]
-        guard let rate = format["sample_rate_hz"].uint, rate > 0 else { return nil }
-        let bits: String
-        switch format["representation"].string {
-        case "signed16": bits = "16"
-        case "signed24": bits = "24"
-        case "signed32": bits = "32"
-        case "float32": bits = "F32"
-        case "float64": bits = "F64"
-        default: return nil
-        }
-        return "Server \(bits)/\((Double(rate) / 1000).formatted())"
-    }
-
-    func trackWell(wide: Bool) -> some View {
-        let remote = snapshot?.listenerServerStreaming == true ? state["sendspin_now_playing"] : JSONValue.null
-        let title = store.listenerJoinRequest != nil ? (joinPresentation.status ?? "Joining Music Assistant…")
-            : remote["title"].trackText ?? snapshot?.listenerConnectionLabel ?? "Music Assistant"
-        let cover = snapshot?.listenerServerCover ?? .null
-        let subtitle = [remote["artist"].trackText, remote["album"].trackText].compactMap { $0 }.joined(separator: " — ")
-        let timeline = PlaybackTimeline(snapshot)
-        return HStack(spacing: 7) {
-            ListenerArtwork(thumbnail: cover, size: 30).equatable()
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.callout.weight(.semibold)).lineLimit(1)
-                if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                if let fraction = timeline?.fraction {
-                    ProgressView(value: fraction).controlSize(.mini).accessibilityLabel("Track progress")
-                }
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) {
-                    if let elapsed = timeline?.elapsed { Text(elapsed).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
-                    if let format = currentFormat {
-                        Text(format).font(.caption2.weight(.medium)).monospacedDigit()
-                            .padding(.horizontal, 4).padding(.vertical, 2)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 3))
-                    }
-                    if wide, let remaining = timeline?.remaining {
-                        Text("−" + remaining).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    }
-                }.fixedSize()
-                Color.clear.frame(width: 0, height: 0)
-            }
-        }.padding(.horizontal, 6).padding(.vertical, 3)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 7))
-    }
-}
-
 private extension JSONValue {
     var trackText: String? {
         guard let value = string, value.contains(where: { !$0.isWhitespace }) else { return nil }

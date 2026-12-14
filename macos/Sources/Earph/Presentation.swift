@@ -102,6 +102,14 @@ struct SignalPathFormats {
 }
 
 struct SendspinSignalFormats {
+    static func clipped(_ state: JSONValue) -> Bool {
+        let stream = state["sendspin_playback"]
+        let filter = stream["processing"]
+        return state["source"].string == "sendspin" && stream["phase"].string == "streaming"
+            && filter["graph_epoch"].uint != nil && filter["graph_epoch"] == state["graph_epoch"]
+            && (filter["saturation_count"].uint ?? 0) > 0
+    }
+
     let original: String
     let received: String
     let output: String
@@ -230,6 +238,7 @@ enum LocalSeekUnit {
 
 enum ServerQueueCommand {
     case play, pause, previous, next, stop, seek(UInt64)
+    case shuffle, unshuffle, repeatOne, repeatAll, repeatOff
 }
 
 struct NativeCoverDetail {
@@ -367,6 +376,11 @@ struct NativeSnapshot: Sendable {
         case .previous: payload["command"] = .string("previous")
         case .stop: payload["command"] = .string("stop")
         case .next: payload["command"] = .string("next")
+        case .shuffle: payload["command"] = .string("shuffle")
+        case .unshuffle: payload["command"] = .string("unshuffle")
+        case .repeatOne: payload["command"] = .string("repeat_one")
+        case .repeatAll: payload["command"] = .string("repeat_all")
+        case .repeatOff: payload["command"] = .string("repeat_off")
         case .seek(let position):
             guard let maximum = offer["seek_max_ms"].uint, position <= maximum else { return nil }
             payload["command"] = .string("seek")

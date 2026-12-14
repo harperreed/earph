@@ -153,7 +153,7 @@ if $check && $listener; then
   run ListenerTimeline-build compile_swift -parse-as-library -warnings-as-errors \
     macos/Sources/Earph/Presentation.swift macos/Sources/EarphNative/PlaybackTimeline.swift \
     macos/Tests/ListenerTimelineTests.swift -o "$output/tests/ListenerTimeline"
-  for scenario in ListenerActions ListenerView ListenerSignal PairedAddressForm; do
+  for scenario in ListenerActions ListenerView ListenerSignal ListenerDesign PairedAddressForm; do
     run "$scenario-build" compile_swift -parse-as-library -warnings-as-errors -I "$output/generated" \
       "${module_arguments[@]}" "$output"/generated/*.swift "${view_sources[@]}" macos/Tests/OwnedWindow.swift "macos/Tests/${scenario}Tests.swift" \
       -Xlinker "$output/bridge/libearph_desktop.a" "${native_links[@]}" -o "$output/tests/$scenario"
@@ -161,6 +161,7 @@ if $check && $listener; then
   run paired-address-form node scripts/paired-desktop/qualify.mjs --macos-window \
     "$output/products/earph-engine" "$output/products/earph-credential-helper" "$output/tests/PairedAddressForm"
   run listener-timeline "$output/tests/ListenerTimeline"
+  run listener-design "$output/tests/ListenerDesign"
   run listener-actions "$output/tests/ListenerActions" "$test_parent/actions" "$output/products/earph-engine"
   run listener-view "$output/tests/ListenerView" "$output/tests"
   run listener-signal "$output/tests/ListenerSignal"

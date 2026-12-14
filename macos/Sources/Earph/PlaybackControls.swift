@@ -24,8 +24,7 @@ struct EarphMuteButton: View {
 
 struct PlaybackVolumeControl: View {
     @ObservedObject var store: ControllerStore
-    var showsLevel = false
-    var inlineLevel = false
+    var sliderOnly = false
     @State private var draft: Double?
     private struct Gesture {
         let id: String
@@ -40,25 +39,12 @@ struct PlaybackVolumeControl: View {
             let levelText = silent ? "Silent" : "\((draft ?? level).formatted()) dB"
             let spokenLevel = silent ? "Silent" : "\((draft ?? level).formatted()) decibels"
             Group {
-                if showsLevel {
-                    let slider = Slider(value: Binding(get: { draft ?? level }, set: { proposed in
+                if sliderOnly {
+                    Slider(value: Binding(get: { draft ?? level }, set: { proposed in
                         draft = min(maximum, (proposed * 2).rounded() / 2)
                     }), in: -120...maximum, label: { Text("Volume") }, onEditingChanged: volumeEditingChanged)
                         .labelsHidden().accessibilityLabel("Volume").accessibilityValue(spokenLevel)
                         .accessibilityIdentifier("listener-volume")
-                    if inlineLevel {
-                        HStack(spacing: 5) {
-                            slider.frame(width: 84)
-                            Text(levelText).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                .fixedSize().accessibilityHidden(true)
-                        }
-                    } else {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack { Text("Volume"); Spacer(); Text(levelText).monospacedDigit() }
-                                .font(.callout).foregroundStyle(.secondary).accessibilityHidden(true)
-                            slider
-                        }.frame(width: 112)
-                    }
                 } else {
                     Slider(value: binding, in: -120...maximum, step: 0.5,
                            label: { Text("Volume") }, onEditingChanged: volumeEditingChanged)

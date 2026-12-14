@@ -42,24 +42,33 @@ struct ListenerViewTests {
         }
     }
 
-    @MainActor private static func checkInspectorAtLayoutBoundary(
+    @MainActor private static func checkSignalPopover(
         _ window: NSWindow, capture: (NSView, String) throws -> Void
     ) throws {
-        func resize(_ width: CGFloat, showing identifier: String, hiding other: String) throws {
-            window.setContentSize(NSSize(width: width, height: 580))
-            let deadline = Date().addingTimeInterval(3)
-            repeat {
-                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-                if window.contentView?.bounds.width == width,
-                   (try? ownedControlRect(identifier, in: window)) != nil,
-                   (try? ownedControlRect(other, in: window)) == nil { return }
-            } while Date() < deadline
-            throw ListenerViewCheck.missingLabel("Expected \(identifier) at \(width) points without \(other)")
-        }
-
         let signal = "listener-signal"
-        let toggle = "listener-inspector-toggle"
-        try resize(739, showing: signal, hiding: toggle)
+        for (width, height) in [(380, 700), (480, 840), (640, 1000), (640, 700)] {
+            window.setContentSize(NSSize(width: width, height: height))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            let format = try ownedControlRect(signal, in: window)
+            let play = try ownedControlRect("listener-play", in: window)
+            let output = try ownedControlRect("listener-output", in: window)
+            let join = try ownedControlRect("listener-music-assistant", in: window)
+            guard join.minY > format.maxY, format.minY > play.maxY, play.minY > output.maxY,
+                  play.width >= 55, play.height >= 55, abs(play.midX - CGFloat(width) / 2) <= 2 else {
+                throw ListenerViewCheck.missingLabel("Portrait controls at \(width): \(join) \(format) \(play) \(output)")
+            }
+        }
+        window.setContentSize(NSSize(width: 480, height: 840))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        try checkInspector(window, streaming: false, capture: capture)
+    }
+
+    @MainActor private static func checkInspector(
+        _ window: NSWindow, streaming: Bool, capture: (NSView, String) throws -> Void
+    ) throws {
+        let signal = "listener-signal"
+        let expected = streaming ? ["Signal", "Source", "Stream", "This Mac", "Output"] : ["Session", "Sendspin", "Ready", "Signal"]
+        let height: CGFloat = streaming ? 562 : 264
         let existing = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
         try clickOwnedControl(signal, in: window)
         var inspector: NSWindow?
@@ -69,18 +78,18 @@ struct ListenerViewTests {
             for panel in NSApp.windows where panel.isVisible && !existing.contains(ObjectIdentifier(panel)) {
                 guard let view = panel.contentView else { continue }
                 let text = try recognizedText(in: view).map(\.string).joined(separator: " ")
-                if ["Session", "Sendspin", "Ready", "Signal path"].allSatisfy(text.contains) {
+                if expected.allSatisfy(text.contains) {
                     let bounds = try ownedControlRect("listener-inspector", in: panel)
-                    guard abs(bounds.width - 330) < 1, abs(bounds.height - 360) < 1 else {
-                        throw ListenerViewCheck.missingLabel("Expected 330 by 360 points of inspector content: \(bounds)")
+                    guard abs(bounds.width - 432) < 1, abs(bounds.height - height) < 1 else {
+                        throw ListenerViewCheck.missingLabel("Expected 432 by \(height) points of inspector content: \(bounds)")
                     }
-                    try capture(view, "receiver-signal-739")
+                    try capture(view, streaming ? "receiver-signal-live" : "receiver-signal-480")
                     inspector = panel
                     break
                 }
             }
         } while inspector == nil && Date() < deadline
-        guard let inspector else { throw ListenerViewCheck.missingLabel("Compact Signal session inspector") }
+        guard let inspector else { throw ListenerViewCheck.missingLabel("Signal inspector with \(expected)") }
         try clickOwnedControl(signal, in: window)
         let closeDeadline = Date().addingTimeInterval(3)
         while inspector.isVisible && Date() < closeDeadline {
@@ -93,26 +102,6 @@ struct ListenerViewTests {
                 (try? ownedControlRect("listener-inspector", in: panel)) != nil
         }
         guard !inspector.isVisible && !anotherInspector else { throw ListenerViewCheck.closeTimeout }
-        try resize(740, showing: toggle, hiding: signal)
-        guard let content = window.contentView else { throw ListenerViewCheck.missingPixels }
-        let wideText = try recognizedText(in: content).map(\.string).joined(separator: " ")
-        guard ["Session", "Sendspin", "Ready"].allSatisfy(wideText.contains) else {
-            throw ListenerViewCheck.missingLabel("Wide session inspector: \(wideText)")
-        }
-        let wideJoin = try ownedControlRect("listener-music-assistant", in: window)
-        let sidebarOutput = try ownedControlRect("listener-output", in: window)
-        let firstTransport = try ownedControlRect("listener-previous", in: window)
-        guard wideJoin.minY > sidebarOutput.maxY, wideJoin.maxX < firstTransport.minX else {
-            throw ListenerViewCheck.missingLabel("Source in sidebar")
-        }
-        try capture(content, "receiver-inspector-740")
-        try resize(739, showing: signal, hiding: toggle)
-        let compactJoin = try ownedControlRect("listener-music-assistant", in: window)
-        let compactMute = try ownedControlRect("listener-mute", in: window)
-        guard compactJoin.maxY < compactMute.minY else {
-            throw ListenerViewCheck.missingLabel("Source below listening view")
-        }
-        try capture(content, "receiver-compact-739")
     }
 
     @MainActor static func main() throws {
@@ -134,7 +123,7 @@ struct ListenerViewTests {
         ]).encoded())
         let store = ControllerStore()
         let hosting = NSHostingView(rootView: AccessibleListener(actions: NativeActions(store: store, snapshot: snapshot)))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 560),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 840),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
         window.makeKeyAndOrderFront(nil)
@@ -147,8 +136,8 @@ struct ListenerViewTests {
         }
         hosting.sizingOptions = []
         // Old runtimes can still contain a local queue. Launch and Leave must show the receiver.
-        for width in [420, 900] {
-            window.setContentSize(NSSize(width: width, height: 580))
+        for width in [380, 480] {
+            window.setContentSize(NSSize(width: width, height: width + 360))
             RunLoop.current.run(until: Date().addingTimeInterval(0.20))
             let text = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
             guard text.localizedCaseInsensitiveContains("Music Assistant"), text.contains("Join"),
@@ -157,7 +146,7 @@ struct ListenerViewTests {
             }
             try capture(hosting, name: "receiver-ready-\(width)")
         }
-        try checkInspectorAtLayoutBoundary(window, capture: capture)
+        try checkSignalPopover(window, capture: capture)
         if CommandLine.arguments.count == 3 {
             let recorded = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
             var recordedRoot = try JSONDecoder().decode(JSONValue.self, from: recorded).object!
@@ -169,30 +158,25 @@ struct ListenerViewTests {
             guard server.hasServerQueue, let title = server.state["sendspin_now_playing"]["title"].string else {
                 throw ListenerViewCheck.missingLabel("A captured Music Assistant track is required")
             }
-            for width in [1280, 900, 420] {
+            for width in [640, 480, 420] {
                 for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                     window.appearance = NSAppearance(named: appearance)
-                    window.setContentSize(NSSize(width: width, height: width == 1280 ? 800 : (width == 900 ? 580 : 380)))
+                    window.setContentSize(NSSize(width: width, height: width + 360))
                     hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: server))
                     RunLoop.current.run(until: Date().addingTimeInterval(0.2))
                     let shown = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
                     try capture(hosting, name: "server-\(width)-\(name)")
-                    if width == 420 { _ = try ownedControlRect("listener-signal", in: window) }
-                    guard shown.contains(title), shown.contains("Leave"), width == 420 || shown.contains("Signal"),
+                    _ = try ownedControlRect("listener-signal", in: window)
+                    guard shown.contains(title), shown.contains("Music Assistant"),
                           !shown.contains("Night Ferry"), !shown.contains("Add files") else {
                         throw ListenerViewCheck.missingLabel("Recorded server track at \(width) points: \(shown)")
-                    }
-                    if width == 1280 {
-                        for fact in ["Session", "Protocol", "Sendspin", "Signal path"] where !shown.localizedCaseInsensitiveContains(fact) {
-                            throw ListenerViewCheck.missingLabel("Missing server inspector field \(fact): \(shown)")
-                        }
                     }
                     if width == 420 { try capture(hosting, name: "server-" + name) }
                 }
             }
         }
         window.appearance = NSAppearance(named: .darkAqua)
-        window.setContentSize(NSSize(width: 520, height: 560))
+        window.setContentSize(NSSize(width: 480, height: 840))
         let sendspinFile = fixture.deletingLastPathComponent().appendingPathComponent("listener-sendspin-formats.json")
         let streaming = try JSONDecoder().decode([JSONValue].self, from: Data(contentsOf: sendspinFile))[0]["state"]
         var serverState = streaming.object!
@@ -201,11 +185,11 @@ struct ListenerViewTests {
                                                       "album": .string("After Hours"), "position_ms": .uint(83_500),
                                                       "duration_ms": .uint(241_000)])
         serverState["sendspin_cover_id"] = .uint(9)
-        try checkServerBackdrop(hosting, window: window, store: store, state: serverState)
+        try checkArtwork(hosting, window: window, store: store, state: serverState)
         let red = Data([240, 12, 12, 255]).base64EncodedString()
         let cover = JSONValue.object(["width": .uint(1), "height": .uint(1), "rgba": .string(red)])
-        for (width, muted) in [(900, true), (520, false)] {
-            window.setContentSize(NSSize(width: width, height: width == 900 ? 580 : 560))
+        for (width, muted) in [(480, true), (380, false)] {
+            window.setContentSize(NSSize(width: width, height: width + 360))
             serverState["muted"] = .bool(muted)
             let current = try NativeSnapshot(json: JSONValue.object([
                 "version": .uint(1), "state": .object(serverState), "queue": display["queue"], "sendspin_cover": cover,
@@ -214,7 +198,7 @@ struct ListenerViewTests {
             hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: current))
             RunLoop.current.run(until: Date().addingTimeInterval(0.15))
             let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-            for item in ["Midnight Tide", "Luna Quartet", "After Hours", "1:23", "4:01"] {
+            for item in ["Midnight Tide", "Luna Quartet", "After Hours", "1:23", "2:37"] {
                 guard labels.contains(item) else { throw ListenerViewCheck.missingLabel("Server track field \(item) in \(labels)") }
             }
             let pixels = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
@@ -227,11 +211,12 @@ struct ListenerViewTests {
             guard hasCover else { throw ListenerViewCheck.missingLabel("The server artwork did not render") }
             let button = muted ? "Unmute" : "Mute"
             _ = try ownedControlRect("listener-mute", in: window, label: button)
+            if width == 480 { try checkInspector(window, streaming: true, capture: capture) }
             guard !labels.contains("Pause on server"), !labels.contains("Add files"), !labels.contains("Night Ferry") else {
                 throw ListenerViewCheck.missingLabel("Expected local \(button) for player-only session in \(labels)")
             }
         }
-        window.setContentSize(NSSize(width: 420, height: 380))
+        window.setContentSize(NSSize(width: 420, height: 780))
         var longState = serverState
         longState["sendspin_now_playing"] = .object(["title": .string(String(repeating: "Midnight Variations ", count: 8)),
             "artist": .string("Luna Quartet"), "position_ms": .uint(83_500), "duration_ms": .uint(241_000)])
@@ -240,7 +225,7 @@ struct ListenerViewTests {
         hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: longTrack))
         RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         let longText = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-        for field in ["Midnight Variations", "Luna Quartet", "1:23", "Leave", "Signal"] {
+        for field in ["Midnight Variations", "Luna Quartet", "1:23", "Music Assistant"] {
             guard longText.contains(field) else { throw ListenerViewCheck.missingLabel("Compact long title: \(field) in \(longText)") }
         }
         var unnamedState = serverState
@@ -249,30 +234,17 @@ struct ListenerViewTests {
         let unnamed = try NativeSnapshot(json: JSONValue.object(["version": .uint(1), "state": .object(unnamedState),
             "flags": .object(["connected": .bool(true), "attached": .bool(true)])]).encoded())
         hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: unnamed))
-        for width in [520, 1280] {
-            window.setContentSize(NSSize(width: width, height: 620))
+        for width in [380, 480] {
+            window.setContentSize(NSSize(width: width, height: width + 360))
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
             let lines = try recognizedText(in: hosting)
-            if width == 1280 {
-                let header = try ownedControlRect("listener-inspector-toggle", in: window)
-                let headerLabels = try lines.compactMap { line -> String? in
-                    guard let box = try line.boundingBox(for: line.string.startIndex..<line.string.endIndex)?.boundingBox else { return nil }
-                    let y = (hosting.isFlipped ? 1 - box.midY : box.midY) * hosting.bounds.height
-                    let point = hosting.convert(NSPoint(x: 0, y: y), to: nil)
-                    return abs(point.y - header.midY) < 26.5 ? line.string : nil
-                }.joined(separator: " ")
-                guard headerLabels.contains("Streaming"), headerLabels.contains("Only album"),
-                      !headerLabels.contains("— Only album") else {
-                    throw ListenerViewCheck.missingLabel("Blank track metadata in header: \(headerLabels)")
-                }
-            }
             let labels = lines.map(\.string).joined(separator: " ")
             guard labels.contains("Server playback"), labels.contains("Only album"),
                   !labels.contains("Midnight Variations"), !labels.contains("— Only album") else {
                 throw ListenerViewCheck.missingLabel("Blank track metadata at \(width) points: \(labels)")
             }
         }
-        window.setContentSize(NSSize(width: 520, height: 560))
+        window.setContentSize(NSSize(width: 480, height: 840))
         for (connected, phase, message) in [
             (false, "streaming", "Player disconnected"), (true, "reconnecting", "Reconnecting to Music Assistant"),
             (true, "preparing", "Connecting to Music Assistant"), (true, "awaiting_stream", "Waiting for music")
@@ -284,18 +256,18 @@ struct ListenerViewTests {
                 "flags": .object(["connected": .bool(connected), "attached": .bool(true)])
             ]).encoded())
             hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: current))
-            for size in [NSSize(width: 520, height: 560), NSSize(width: 1280, height: 800)] {
+            for size in [NSSize(width: 480, height: 840), NSSize(width: 640, height: 1000)] {
                 window.setContentSize(size)
                 RunLoop.current.run(until: Date().addingTimeInterval(0.20))
                 let labels = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
-                if size.width == 520 { try capture(hosting, name: "connection-" + (connected ? phase : "disconnected")) }
+                if size.width == 480 { try capture(hosting, name: "connection-" + (connected ? phase : "disconnected")) }
                 guard labels.contains(message), !labels.contains("Midnight Tide"), !labels.contains("1:23"),
                       !labels.contains("Playlist"), labels.contains("Signal") else {
                     throw ListenerViewCheck.missingLabel("Server \(phase) at \(size.width) points should show \(message) without the previous track: \(labels)")
                 }
             }
         }
-        window.setContentSize(NSSize(width: 420, height: 420))
+        window.setContentSize(NSSize(width: 380, height: 700))
         var inactive = snapshot.root.object!
         inactive["flags"] = .object(["connected": .bool(true), "queue_edit_available": .bool(true)])
         var inactiveState = snapshot.state.object!
@@ -340,7 +312,7 @@ struct ListenerViewTests {
                 throw ListenerViewCheck.missingLabel("An older Join should retire after Leave: \(visible)")
             }
         }
-        window.setContentSize(NSSize(width: 520, height: 560))
+        window.setContentSize(NSSize(width: 480, height: 840))
         hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: snapshot))
         RunLoop.current.run(until: Date().addingTimeInterval(0.15))
         let restored = try recognizedText(in: hosting).map(\.string).joined(separator: " ")
@@ -432,25 +404,27 @@ struct ListenerViewTests {
         print("PASS receiver shows Join, server metadata, artwork, clock, output and receiver recovery")
     }
 
-    @MainActor private static func checkServerBackdrop(_ hosting: NSHostingView<AccessibleListener>, window: NSWindow,
+    @MainActor private static func checkArtwork(_ hosting: NSHostingView<AccessibleListener>, window: NSWindow,
                                                       store: ControllerStore, state: [String: JSONValue]) throws {
         func render(_ cover: JSONValue, phase: String = "streaming") throws -> NSBitmapImageRep {
             var fields = state
             fields["muted"] = .bool(false)
+            fields["sendspin_cover_id"] = cover["rgba"]
             fields["sendspin_playback"] = .object(["phase": .string(phase)])
             let snapshot = try NativeSnapshot(json: JSONValue.object([
                 "version": .uint(1), "state": .object(fields), "sendspin_cover": cover,
                 "flags": .object(["connected": .bool(true), "attached": .bool(true)])
             ]).encoded())
             hosting.rootView = AccessibleListener(actions: NativeActions(store: store, snapshot: snapshot))
-            RunLoop.current.run(until: Date().addingTimeInterval(0.18))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
             return NSBitmapImageRep(cgImage: try ownedWindowPixels(in: hosting))
         }
         // The two ends of the same image carry different colors. A single average cannot pass.
         for (size, art, appearance) in [
-            (NSSize(width: 530, height: 465), NSSize(width: 96, height: 32), NSAppearance.Name.darkAqua),
-            (NSSize(width: 420, height: 380), NSSize(width: 32, height: 96), .aqua),
-            (NSSize(width: 900, height: 580), NSSize(width: 96, height: 96), .aqua)
+            (NSSize(width: 380, height: 700), NSSize(width: 96, height: 32), NSAppearance.Name.darkAqua),
+            (NSSize(width: 420, height: 780), NSSize(width: 32, height: 96), .aqua),
+            (NSSize(width: 480, height: 840), NSSize(width: 96, height: 96), .aqua),
+            (NSSize(width: 640, height: 700), NSSize(width: 96, height: 96), .darkAqua)
         ] {
             window.setContentSize(size)
             window.appearance = NSAppearance(named: appearance)
@@ -469,63 +443,18 @@ struct ListenerViewTests {
                 return color.redComponent - color.blueComponent
             }
             let image = try render(cover)
-            let centerY = 0.5
-            // The album backdrop occupies only the center pane whenever the sidebar and inspector are visible.
-            let leftX = size.width >= 740 ? 0.30 : 0.02
-            let rightX = size.width >= 740 ? 0.72 : 0.98
-            let left = try colorDifference(image, x: leftX, y: centerY)
-            let right = try colorDifference(image, x: rightX, y: centerY)
-            guard left > 0.075, right < -0.075 else {
-                throw ListenerViewCheck.missingLabel("Album colors should reach both sides of the listening pane at \(size): \(left), \(right)")
-            }
-            let mute = try ownedControlRect("listener-mute", in: window)
-            if size.width < 740 {
-                let leave = try ownedControlRect("listener-stop", in: window)
-                guard mute.minY > leave.maxY else { throw ListenerViewCheck.missingLabel("The compact transport must clear the source bar") }
+            let centerY = 0.5 * min(size.width, size.height - 320) / size.height
+            let left = try colorDifference(image, x: size.width == 640 ? 0.03 : 0.4, y: centerY)
+            let right = try colorDifference(image, x: size.width == 640 ? 0.97 : 0.6, y: centerY)
+            guard left > 0.7, right < -0.7 else {
+                throw ListenerViewCheck.missingLabel("Artwork at \(size) lost its left and right colors")
             }
             let waiting = try render(cover, phase: "awaiting_stream")
             let missing = try render(.null)
             for plain in [waiting, missing] {
-                guard abs(try colorDifference(plain, x: leftX)) < 0.05, abs(try colorDifference(plain, x: rightX)) < 0.05 else {
-                    throw ListenerViewCheck.missingLabel("Waiting and missing-art panes should show the window surface")
-                }
-            }
-            let backdrop = NSHostingView(rootView: ListenerArtworkBackdrop(cover: cover, reduceTransparency: false, contrast: .standard))
-            backdrop.sizingOptions = []
-            window.contentView = backdrop
-            defer { window.contentView = hosting }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-            let blurred = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: backdrop))
-            guard abs(try colorDifference(blurred, x: 0.48)) < left * 0.65 else {
-                throw ListenerViewCheck.missingLabel("The sharp center seam of the cover should be diffuse")
-            }
-            backdrop.rootView = ListenerArtworkBackdrop(cover: cover, reduceTransparency: true, contrast: .standard)
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-            let reduced = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: backdrop))
-            guard try colorDifference(reduced, x: 0.02) > 0.075,
-                  try colorDifference(reduced, x: 0.98) < -0.075,
-                  abs(try colorDifference(reduced, x: 0.48)) < left * 0.65 else {
-                throw ListenerViewCheck.missingLabel("Reduce Transparency should keep the blurred album colors")
-            }
-            let previousBackground = window.backgroundColor
-            for background in [NSColor.magenta, .green] {
-                window.backgroundColor = background
-                let pixels = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: backdrop))
-                for x in [0.02, 0.48, 0.98] {
-                    guard let before = reduced.colorAt(x: Int(Double(reduced.pixelsWide) * x), y: reduced.pixelsHigh / 2),
-                          let after = pixels.colorAt(x: Int(Double(pixels.pixelsWide) * x), y: pixels.pixelsHigh / 2),
-                          before == after else {
-                        throw ListenerViewCheck.missingLabel("The reduced-transparency artwork must hide the window behind it")
-                    }
-                }
-            }
-            window.backgroundColor = previousBackground
-            for reducedTransparency in [true, false] {
-                backdrop.rootView = ListenerArtworkBackdrop(cover: cover, reduceTransparency: reducedTransparency, contrast: .increased)
-                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-                let plain = NSBitmapImageRep(cgImage: try ownedWindowPixels(in: backdrop))
-                guard abs(try colorDifference(plain, x: 0.02)) < 0.05, abs(try colorDifference(plain, x: 0.98)) < 0.05 else {
-                    throw ListenerViewCheck.missingLabel("Accessible appearances should retain a solid surface")
+                guard abs(try colorDifference(plain, x: 0.06, y: centerY)) < 0.05,
+                      abs(try colorDifference(plain, x: 0.94, y: centerY)) < 0.05 else {
+                    throw ListenerViewCheck.missingLabel("A retired album still colors the player")
                 }
             }
         }

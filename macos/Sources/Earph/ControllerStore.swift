@@ -253,7 +253,10 @@ final class ControllerStore: ObservableObject {
             case .failed: trackSelection = trackSelection?.failed(completionID: submissionID)
             }
         }
-        if let snapshot { trackSelection = trackSelection?.observing(snapshot) }
+        if let snapshot, let selection = trackSelection {
+            let observed = selection.observing(snapshot)
+            if observed != selection { trackSelection = observed }
+        }
         for completion in completed {
             guard case .snapshot(let completedSnapshot) = completion.outcome,
                   completedSnapshot.root["error"] == .null else { continue }

@@ -30,4 +30,8 @@ struct PlaybackTimeline {
     var duration: String? { total.map { playbackClock($0 / 1000) } }
     var remaining: String? { total.map { playbackClock(($0 - position) / 1000) } }
     var fraction: Double? { total.map { Double(position) / Double($0) } }
+    func preview(at fraction: Double) -> String? {
+        guard let total, (0...1).contains(fraction) else { return nil }
+        return playbackClock(UInt64(Double(total) * fraction / 1000))
+    }
 }
