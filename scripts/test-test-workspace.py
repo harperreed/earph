@@ -61,6 +61,26 @@ sys.exit(12)
                     proc.kill()
                     proc.wait()
 
+    def test_supervisor_waits_for_an_exited_child_that_another_process_still_owns(self):
+        # macOS refuses to signal a process group that holds only exited processes.
+        script = """
+import os, time
+ready, report = os.pipe()
+if os.fork() == 0:
+    child = os.fork()
+    if child == 0:
+        os._exit(0)
+    os.waitid(os.P_PID, child, os.WEXITED | os.WNOWAIT)
+    os.setpgid(0, 0)
+    os.write(report, b'x')
+    time.sleep(1)
+    os._exit(0)
+os.read(ready, 1)
+"""
+        done = subprocess.run(self.cmd + [script], env=self.env, capture_output=True, text=True, timeout=15)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(list(self.base.iterdir()), [])
+
     def test_cleaner_ignores_unregistered_paths_and_active_leases(self):
         sentinel = self.base / "earph-run-unmanaged"
         sentinel.mkdir()

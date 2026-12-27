@@ -212,6 +212,9 @@ def stop_children(group):
             os.killpg(group, sig)
         except ProcessLookupError:
             pass
+        except PermissionError:
+            # macOS refuses a group that holds only exited processes. Wait for their parent to reap them.
+            pass
         if adopted.exists():
             for pid in adopted.read_text().split():
                 try:
