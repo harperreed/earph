@@ -2,7 +2,7 @@
 // ABOUTME: Checks that cleanup releases the owner lock and preserves the original failure.
 mod common;
 
-use common::{Owner, proxy::Proxy, unique};
+use common::{Owner, proxy::Proxy};
 use std::{
     fs,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -125,7 +125,7 @@ fn accepted_muted_dsd_shutdown_waits_for_the_owner_to_retire() {
     let source = runtime.join("silent.dff");
     fs::write(&source, containers::dff(&[0x69; 4], 2_822_400)).unwrap();
     let client = owner.client();
-    let id = || RequestId::new(unique()).unwrap();
+    let id = || RequestId::new(common::unique()).unwrap();
     for payload in [
         json!({"method":"output.select","output":{"backend":"alsa","route":"system",
             "endpoint":"unopened-test-sink","device_id":"test","profile_id":"test","period_frames":64,
