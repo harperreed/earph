@@ -67,10 +67,13 @@ sys.exit(12)
 import os, time
 ready, report = os.pipe()
 if os.fork() == 0:
+    exited, held = os.pipe()
     child = os.fork()
     if child == 0:
         os._exit(0)
-    os.waitid(os.P_PID, child, os.WEXITED | os.WNOWAIT)
+    os.close(held)
+    os.read(exited, 1)
+    time.sleep(.1)
     os.setpgid(0, 0)
     os.write(report, b'x')
     time.sleep(1)
