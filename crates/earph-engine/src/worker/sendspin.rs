@@ -185,7 +185,7 @@ fn gain_target(snapshot: &SessionSnapshot) -> (Option<f64>, u32) {
 /// The server stage that a reconnect handed this start stays in the report, so the next attempt gets it again.
 pub(super) fn refuse_start(
     epochs: Epochs,
-    shared: &SendspinProgress,
+    shared: &Arc<SendspinProgress>,
     error: EngineError,
     failure_stage: Option<earph_core::sendspin_source::SendspinFailureStage>,
     events: &SyncSender<Event>,
@@ -205,7 +205,7 @@ pub(super) fn refuse_start(
 }
 /// Records the closed source for readers of the shared observation and of worker events.
 fn report_closed(
-    shared: &SendspinProgress,
+    shared: &Arc<SendspinProgress>,
     event: SendspinSourceEvent,
     events: &SyncSender<Event>,
     cancel_after_report: Option<&SendspinHandle>,
@@ -215,7 +215,7 @@ fn report_closed(
         handle.cancel();
     }
     // A departed event reader needs no report.
-    let _ = events.send(Event::Sendspin(event));
+    let _ = events.send(Event::Sendspin(event, shared.clone()));
 }
 
 /// Reduces ordered transport events into timeline state and the availability declaration.
@@ -531,7 +531,7 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
             observation: published,
             error: None,
         };
-        emit(events, Event::Sendspin(event))?;
+        emit(events, Event::Sendspin(event, shared.clone()))?;
         Ok(Self {
             observer,
             source_bytes,
@@ -696,9 +696,10 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
     /// Refuses controls that this source cannot honor. Returns every other action unchanged.
     pub(super) fn refuse(&self, action: Action) -> Option<Action> {
         let event = match action {
-            Action::Seek { .. } | Action::SeekDsd { .. } => {
-                Event::Sendspin(self.event(Some(ErrorCode::CapabilityUnsupported)))
-            }
+            Action::Seek { .. } | Action::SeekDsd { .. } => Event::Sendspin(
+                self.event(Some(ErrorCode::CapabilityUnsupported)),
+                self.shared.clone(),
+            ),
             action => return Some(action),
         };
         let _ = self.events.send(event);
@@ -1722,7 +1723,10 @@ impl<C: PlaybackClock> SendspinPlayback<C> {
         self.published = observation;
         self.shared.publish(observation);
         if changed {
-            emit(&self.events, Event::Sendspin(self.event(None)))?;
+            emit(
+                &self.events,
+                Event::Sendspin(self.event(None), self.shared.clone()),
+            )?;
         }
         Ok(())
     }

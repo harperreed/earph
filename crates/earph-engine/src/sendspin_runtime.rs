@@ -385,14 +385,18 @@ impl SendspinRuntime {
         &mut self,
         session: &mut Session,
         mut event: SendspinSourceEvent,
+        source: &Arc<SendspinProgress>,
         now_ns: u64,
     ) -> bool {
         let Some(connection) = self.connection.as_mut() else {
             return false;
         };
         let fence = connection.fence;
-        // A lost connection already reached Core as `reconnecting`. Its source has nothing more to say.
-        if fence.epochs != event.epochs || connection.lost {
+        // Retries share epochs. Each attempt owns a distinct progress record, even when both sources have closed.
+        if !Arc::ptr_eq(source, &connection.shared)
+            || fence.epochs != event.epochs
+            || connection.lost
+        {
             return false;
         }
         let now = Instant::now();
@@ -405,19 +409,9 @@ impl SendspinRuntime {
                     .accept(now);
             }
             SendspinTransportPhase::Closed => {
-                // Every attempt of a session shares its epochs. A source marks its own observation closed
-                // before it reports, so a close that left this one open belongs to an earlier attempt.
-                let current = connection.shared.last();
                 let changed_filter = event.observation.last_end
                     == Some(SendspinConnectionEnd::FilterFormatChanged)
                     && event.error == Some(ErrorCode::FormatUnsupported);
-                if current.is_some_and(|shared| shared.phase != SendspinTransportPhase::Closed)
-                    || (changed_filter
-                        && !current
-                            .is_some_and(|shared| shared.last_end == event.observation.last_end))
-                {
-                    return false;
-                }
                 let (terminal, mut ended) = match &connection.stage {
                     Stage::Running { observer, .. } => observed_end(observer),
                     _ => (None, None),
@@ -568,6 +562,7 @@ impl SendspinRuntime {
                                 && seen.last_end == Some(SendspinConnectionEnd::FilterFormatChanged)
                         })
                     {
+                        let source = connection.shared.clone();
                         self.route(
                             session,
                             SendspinSourceEvent {
@@ -575,6 +570,7 @@ impl SendspinRuntime {
                                 observation,
                                 error: Some(ErrorCode::FormatUnsupported),
                             },
+                            &source,
                             now_ns,
                         );
                         return;
@@ -1214,6 +1210,73 @@ pub(crate) mod tests {
             Some(Some(ErrorCode::AssetInvalid))
         );
     }
+    #[test]
+    fn a_late_stream_report_cannot_restore_a_replacement_attempt() {
+        let (mut session, mut runtime) = fixture();
+        start(&mut session, "player");
+        let fence = session.sendspin_connection().unwrap();
+        let mut playing = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 480);
+        playing.server_volume = 45;
+        let earlier = Arc::new(SendspinProgress::new(playing));
+        let event = SendspinSourceEvent {
+            epochs: fence.epochs,
+            observation: earlier.last().unwrap(),
+            error: None,
+        };
+        lost_server(&session, &mut runtime);
+        loading(&session, &mut runtime);
+        let before = session.snapshot();
+        let now = before.monotonic_ns + 1;
+        runtime.route(&mut session, event, &earlier, now);
+        assert_eq!(session.snapshot(), before);
+        let retry = runtime.reconnect.as_ref().unwrap();
+        assert!(retry.lost);
+        assert_eq!(
+            (retry.restored, retry.attempts, retry.stage),
+            (1, 2, (100, false))
+        );
+        let current = runtime.connection.as_ref().unwrap().shared.clone();
+        current.record_boundary(playing);
+        runtime.route(&mut session, event, &current, now);
+        assert_eq!(session.snapshot().transport, TransportState::Playing);
+        let retry = runtime.reconnect.as_ref().unwrap();
+        assert_eq!(
+            (retry.restored, retry.attempts, retry.stage),
+            (2, 0, (45, false))
+        );
+        submit(
+            &mut session,
+            "stop",
+            Some("player"),
+            json!({"method":"sessions.stop"}),
+        );
+        settle(&mut session, &mut runtime, &mut Worker::spawn());
+    }
+    #[test]
+    fn a_late_close_cannot_replace_the_current_attempts_output_error() {
+        let (mut session, mut runtime) = fixture();
+        start(&mut session, "player");
+        let fence = session.sendspin_connection().unwrap();
+        let closed = SendspinSourceObservation::new(SendspinTransportPhase::Closed, 0);
+        let earlier = Arc::new(SendspinProgress::new(closed));
+        lost_server(&session, &mut runtime);
+        loading(&session, &mut runtime);
+        let current = runtime.connection.as_ref().unwrap().shared.clone();
+        current.record_boundary(closed);
+        let now = session.snapshot().monotonic_ns + 1;
+        let mut event = SendspinSourceEvent {
+            epochs: fence.epochs,
+            observation: earlier.last().unwrap(),
+            error: None,
+        };
+        runtime.route(&mut session, event, &earlier, now);
+        assert_eq!(session.sendspin_connection(), Some(fence));
+        event.error = Some(ErrorCode::OutputFault);
+        runtime.route(&mut session, event, &current, now);
+        assert_eq!(session.snapshot().error, Some(ErrorCode::OutputFault));
+        assert!(!session.snapshot().output_consented);
+        settle(&mut session, &mut runtime, &mut Worker::spawn());
+    }
     /// After an orphaned attempt, its slow source can still report a close while the next attempt runs.
     #[test]
     fn a_close_from_an_earlier_source_does_not_end_the_next_attempt() {
@@ -1226,9 +1289,9 @@ pub(crate) mod tests {
             observation: SendspinSourceObservation::new(SendspinTransportPhase::Closed, 0),
             error: None,
         };
-        // This attempt's own observation is still open, so the close is not its own.
+        let earlier_source = Arc::new(SendspinProgress::new(closed.observation));
         let now = session.snapshot().monotonic_ns + 1;
-        runtime.route(&mut session, closed, now);
+        runtime.route(&mut session, closed, &earlier_source, now);
         assert_eq!(session.sendspin_connection(), Some(fence));
         assert!(session.snapshot().session_id.is_some());
         // The source of this attempt marks its observation before it reports.
@@ -1240,9 +1303,9 @@ pub(crate) mod tests {
         let mut earlier = closed;
         earlier.observation.last_end = Some(SendspinConnectionEnd::FilterFormatChanged);
         earlier.error = Some(ErrorCode::FormatUnsupported);
-        runtime.route(&mut session, earlier, now);
+        runtime.route(&mut session, earlier, &earlier_source, now);
         assert_eq!(session.sendspin_connection(), Some(fence));
-        runtime.route(&mut session, closed, now);
+        runtime.route(&mut session, closed, &shared, now);
         assert_eq!(session.sendspin_connection(), None);
         let mut worker = Worker::spawn();
         settle(&mut session, &mut runtime, &mut worker);

@@ -875,7 +875,8 @@ The phase stays `reconnecting` until the server knows this player again.
 The worker's source reports zero, and the runtime writes the count into each observation that it forwards.
 `submitted_frames` and the `timing` facts count from the latest connection.
 A worker that reports no close within two seconds of a healable transport end starts the same reconnect.
-A close that such a worker reports later is ignored: it left the observation of the running attempt open.
+Retries share the session's epochs. Each worker report carries the progress record of its own connection attempt.
+The runtime ignores reports from earlier attempts, even if both sources have already closed.
 An attempt whose credential load fails ends the session with that failure.
 An attempt that leaves an uncertain credential outcome ends the session with `AUTH_DENIED`.
 

@@ -92,9 +92,9 @@ pub(crate) fn serve(
                     event.monotonic_ns = monotonic(&clock);
                     let _ = session.advance_network(event);
                 }
-                Ok(Event::Sendspin(event)) => {
+                Ok(Event::Sendspin(event, source)) => {
                     if let Some(sendspin) = sendspin.as_mut()
-                        && sendspin.route(&mut session, event, monotonic(&clock))
+                        && sendspin.route(&mut session, event, &source, monotonic(&clock))
                         && let Err(error) = worker.send(Action::Settings(Settings {
                             pcm_processing: false,
                             snapshot: session.snapshot(),
@@ -1302,7 +1302,7 @@ fn observation(
         | Event::NetworkGraphFailed { .. } => {
             unreachable!("graph events reconcile with persistence in the owner loop")
         }
-        Event::Sendspin(_) => {
+        Event::Sendspin(..) => {
             unreachable!("Sendspin events route through their runtime in the owner loop")
         }
         Event::Item {

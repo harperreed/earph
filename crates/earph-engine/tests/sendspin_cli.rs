@@ -680,6 +680,8 @@ mod linux {
             let playback = &state["sendspin_playback"];
             assert_eq!(playback["phase"], "streaming");
             assert_eq!(playback["reconnects"], reconnects);
+            assert_eq!(playback["reconnect_attempts"], 0, "{playback}");
+            assert_eq!(playback["last_end"], lost["sendspin_playback"]["last_end"]);
             assert_eq!(playback["timing"]["anchors"], 1, "{playback}");
         }
         let plain = text(&bench.meanwhile(&mut peer, bench.earph(&["status"])).stdout);

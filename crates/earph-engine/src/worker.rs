@@ -304,7 +304,10 @@ pub(crate) enum Event {
         observation: Option<LocalPlaybackObservation>,
     },
     DsdRetirementFailed(Arc<DsdRetirementFailure>),
-    Sendspin(earph_core::sendspin_source::SendspinSourceEvent),
+    Sendspin(
+        earph_core::sendspin_source::SendspinSourceEvent,
+        Arc<SendspinProgress>,
+    ),
     StopFailed {
         request: Box<StopRequest>,
         token: SourceTerminalToken,

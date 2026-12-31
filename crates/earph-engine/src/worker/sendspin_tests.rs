@@ -318,7 +318,10 @@ impl Bench {
     /// Returns the phase and error of the next worker event, which must be a Sendspin event.
     fn reported(&self) -> (SendspinTransportPhase, Option<ErrorCode>) {
         match self.worker.events.recv_timeout(DEADLINE) {
-            Ok(Event::Sendspin(event)) => (event.observation.phase, event.error),
+            Ok(Event::Sendspin(event, source)) => {
+                assert!(Arc::ptr_eq(&source, &self.observation));
+                (event.observation.phase, event.error)
+            }
             _ => panic!("the Sendspin source must report its next event"),
         }
     }
@@ -3196,7 +3199,7 @@ impl Drop for Bench {
                 );
             }
             while let Ok(event) = self.worker.events.try_recv() {
-                if let Event::Sendspin(event) = event {
+                if let Event::Sendspin(event, _) = event {
                     eprintln!(
                         "worker phase {:?}, error {:?}",
                         event.observation.phase, event.error
