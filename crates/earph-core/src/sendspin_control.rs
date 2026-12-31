@@ -176,16 +176,37 @@ pub(crate) struct ActiveConnection {
     pub observation: Option<SendspinSourceObservation>,
     /// Admitted upstream commands that the Host runtime has not taken yet.
     pub upstream: VecDeque<SendspinUpstreamRequest>,
+    /// Commands withdrawn before the Host could count them.
+    pub withdrawn: u64,
 }
 
 impl ActiveConnection {
-    pub fn record(&mut self, mut observation: SendspinSourceObservation) {
+    pub fn record(
+        &mut self,
+        mut observation: SendspinSourceObservation,
+    ) -> SendspinSourceObservation {
+        if self
+            .observation
+            .is_some_and(|last| last.reconnects != observation.reconnects)
+        {
+            self.withdrawn = 0;
+        }
+        let offer = &mut observation.upstream;
+        let before = self.upstream.len();
+        self.upstream.retain(|request| {
+            offer.commands.contains(request.command) && request.position_ms <= offer.seek_max_ms
+        });
+        self.withdrawn = self
+            .withdrawn
+            .saturating_add((before - self.upstream.len()) as u64);
+        offer.unsent = offer.unsent.saturating_add(self.withdrawn);
         // Host reconnect events can arrive while the worker still retires its native output.
         if observation.retained_audio_bytes.is_none() {
             observation.retained_audio_bytes =
                 self.observation.and_then(|o| o.retained_audio_bytes);
         }
         self.observation = Some(observation);
+        observation
     }
 }
 

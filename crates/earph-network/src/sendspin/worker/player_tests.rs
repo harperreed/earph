@@ -795,7 +795,8 @@ mod player_flush_tests {
             Err(DriverError::Clock)
         );
 
-        let (Command::PlayerState(update), _credit) = shared.pop_command().unwrap() else {
+        let (Command::PlayerState(update), _credit) = shared.pop_command_if(|_| true).unwrap()
+        else {
             panic!("expected the admitted availability declaration");
         };
         pump.send_player_state(update).unwrap();
@@ -844,7 +845,8 @@ mod player_flush_tests {
         let now = pump.clock.domain.sample().unwrap().microseconds();
         assert!(first.expires_at_us() < now && now <= refined.expires_at_us());
         assert_eq!(refined.binding(), first.binding());
-        let (Command::PlayerState(update), _credit) = shared.pop_command().unwrap() else {
+        let (Command::PlayerState(update), _credit) = shared.pop_command_if(|_| true).unwrap()
+        else {
             panic!("expected the admitted availability declaration");
         };
         assert_eq!(pump.send_player_state(update), Err(DriverError::Clock));
@@ -1409,6 +1411,86 @@ mod player_flush_tests {
         assert_eq!(p.shared.lock().observation.controller_dropped, 2);
         assert!(!p.session.application_pending());
     }
+    #[test]
+    fn a_withdrawal_before_socket_readiness_cancels_the_waiting_write() {
+        use tokio_tungstenite::tungstenite::protocol::Role;
+        let (mut p, mut peer) = pump();
+        std::thread::sleep(Duration::from_millis(20));
+        let now = p.clock.domain.milliseconds();
+        let roles = json!(["player@v1", "controller@v1"]);
+        activate_through_pump(&mut p, &mut peer, roles, json!(["playback"]), now);
+        std::thread::sleep(Duration::from_millis(3));
+        controller_state(&mut p, &mut peer, json!({"supported_commands":["next"]}));
+        p.shared.admit_controller(ControllerCommand::Next).unwrap();
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let (transport, _remote) = tokio::io::duplex(1);
+                let mut socket = WebSocketStream::from_raw_socket(
+                    transport,
+                    Role::Client,
+                    Some(websocket_config()),
+                )
+                .await;
+                Pin::new(&mut socket)
+                    .start_send(Message::Pong(vec![1; 32].into()))
+                    .unwrap();
+                let mut cx = Context::from_waker(std::task::Waker::noop());
+                assert!(p.poll_controller_write(&mut socket, &mut cx).is_pending());
+                controller_state(&mut p, &mut peer, json!({"supported_commands":[]}));
+                assert!(!p.session.application_pending());
+                assert_eq!(p.shared.lock().observation.controller_dropped, 1);
+                assert_eq!(p.shared.lock().observation.command_entries, 0);
+                controller_state(&mut p, &mut peer, json!({"supported_commands":["next"]}));
+                assert!(matches!(
+                    p.poll_controller_write(&mut socket, &mut cx),
+                    Poll::Ready(Ok(None))
+                ));
+            });
+    }
+    #[test]
+    fn restoring_an_offer_does_not_replay_withdrawn_commands() {
+        use ControllerCommand::{Next, Pause, Seek};
+        let (mut p, mut peer) = pump();
+        std::thread::sleep(Duration::from_millis(20));
+        let now = p.clock.domain.milliseconds();
+        let both = json!(["player@v1", "controller@v1"]);
+        activate_through_pump(&mut p, &mut peer, both, json!(["playback"]), now);
+        std::thread::sleep(Duration::from_millis(3));
+        let all = json!({"supported_commands":["next","pause","seek"],"seek_max_ms":1000});
+        controller_state(&mut p, &mut peer, all.clone());
+        let boundary = Seek { position_ms: 500 };
+        for command in [Next, boundary, Seek { position_ms: 501 }, Pause] {
+            p.shared.admit_controller(command).unwrap();
+        }
+        controller_state(
+            &mut p,
+            &mut peer,
+            json!({"supported_commands":["pause","seek"],"seek_max_ms":500}),
+        );
+        controller_state(&mut p, &mut peer, all);
+        for expected in [
+            json!({"command":"seek","position_ms":500}),
+            json!({"command":"pause"}),
+        ] {
+            let (Command::Controller(command), credit) = p.shared.pop_command_if(|_| true).unwrap()
+            else {
+                panic!("expected a controller command");
+            };
+            drop(credit);
+            assert_eq!(p.send_controller(command), None);
+            assert_eq!(
+                written(&mut p, &mut peer)["payload"]["controller"],
+                expected
+            );
+        }
+        assert!(p.shared.pop_command_if(|_| true).is_none());
+        let state = p.shared.lock();
+        assert_eq!(state.observation.controller_dropped, 2);
+        assert_eq!(state.observation.command_entries, 0);
+    }
     /// The controller role is optional. An unreadable state must never end a connection that plays.
     #[test]
     fn an_unreadable_controller_state_offers_nothing_and_keeps_the_playing_connection() {
@@ -1442,6 +1524,7 @@ mod player_flush_tests {
             let observed = p.shared.lock().observation.clone();
             assert_eq!(observed.controller, Some(ControllerState::default()));
             assert_eq!(observed.controller_malformed, malformed);
+            assert_eq!(observed.command_entries, 0);
             assert_eq!(observed.terminal, None);
             assert_eq!(
                 p.shared.admit_controller(ControllerCommand::Pause),
@@ -1516,6 +1599,9 @@ mod player_flush_tests {
         );
         assert_eq!(p.shared.lock().observation.controller, None);
         assert_eq!(consumer_kinds(&p), ["server/state"]);
+        assert!(p.shared.pop_command_if(|_| true).is_none());
+        assert_eq!(p.shared.lock().observation.controller_dropped, 1);
+        assert_eq!(p.shared.lock().observation.command_entries, 0);
         p.shared.cancel();
         assert_eq!(
             p.shared.admit_controller(ControllerCommand::Pause),

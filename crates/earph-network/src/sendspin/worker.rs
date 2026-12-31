@@ -20,6 +20,27 @@ struct PendingWrite {
     started: bool,
 }
 impl PendingWrite {
+    /// Once the session issues a record, even a failed socket start needs a receipt.
+    fn begin_ready<S: AsyncRead + AsyncWrite + Unpin>(
+        socket: &mut WebSocketStream<S>,
+        session: &mut ClientSession,
+        clock: &ClockDriver,
+        write: TransportWrite,
+    ) -> Result<Self, DriverError> {
+        let mut pending = Self {
+            write,
+            started: false,
+        };
+        if let Err(error) = pending.start_ready(socket) {
+            let _ = session.complete_write(
+                pending.write.id,
+                WriteResult::Uncertain,
+                clock.domain.milliseconds(),
+            );
+            return Err(websocket_error(error));
+        }
+        Ok(pending)
+    }
     fn poll<S: AsyncRead + AsyncWrite + Unpin>(
         &mut self,
         socket: &mut WebSocketStream<S>,
@@ -430,8 +451,23 @@ impl State {
         limits.validate_with_player_storage(session, storage)?;
         Ok((commands, events))
     }
+    fn set_controller(&mut self, offer: Option<ControllerState>) {
+        // A later offer must never revive a command withdrawn while the socket was busy.
+        let before = self.commands.len();
+        self.commands.retain(|command| match command {
+            Command::Controller(request) => offer.is_some_and(|state| state.offers(*request)),
+            _ => true,
+        });
+        let dropped = before - self.commands.len();
+        self.observation.command_entries -= dropped;
+        self.observation.controller_dropped = self
+            .observation
+            .controller_dropped
+            .saturating_add(dropped as u64);
+        self.observation.controller = offer;
+    }
     fn revoke_player(&mut self) {
-        self.observation.controller = None;
+        self.set_controller(None);
         self.observation.display = Display::default();
         self.observation.artwork_active = false;
         if let Some(player) = &mut self.observation.player {
@@ -573,8 +609,15 @@ impl Shared {
             queued: false,
         })
     }
-    fn pop_command(&self) -> Option<(Command, ProducerAdmission<'_>)> {
-        let command = self.lock().commands.pop_front()?;
+    fn pop_command_if(
+        &self,
+        ready: impl FnOnce(&Command) -> bool,
+    ) -> Option<(Command, ProducerAdmission<'_>)> {
+        let mut state = self.lock();
+        if !ready(state.commands.front()?) {
+            return None;
+        }
+        let command = state.commands.pop_front()?;
         let bytes = match &command {
             Command::Send(message) => message.body.capacity(),
             Command::CancelPairing | Command::PlayerState(_) | Command::Controller(_) => 0,
@@ -1544,7 +1587,7 @@ impl Pump {
                     if controller {
                         state.observation.controller.get_or_insert_default();
                     } else {
-                        state.observation.controller = None;
+                        state.set_controller(None);
                     }
                     if player.is_some() && !participating {
                         self.player_stream_format = None;
@@ -1583,12 +1626,12 @@ impl Pump {
                     {
                         // The role is optional, so an unreadable state never ends the connection.
                         // It leaves the empty offer, and the count shows it.
-                        let observation = &mut self.shared.lock().observation;
+                        let mut shared = self.shared.lock();
                         if state.is_err() {
-                            observation.controller_malformed =
-                                observation.controller_malformed.saturating_add(1);
+                            shared.observation.controller_malformed =
+                                shared.observation.controller_malformed.saturating_add(1);
                         }
-                        observation.controller = Some(state.unwrap_or_default());
+                        shared.set_controller(Some(state.unwrap_or_default()));
                         continue;
                     }
                     if display_message {
@@ -1662,6 +1705,46 @@ impl Pump {
             self.drop_controller();
         }
         None
+    }
+    /// Keep the command revocable until the socket and the session can start its first record.
+    fn poll_controller_write<S: AsyncRead + AsyncWrite + Unpin>(
+        &mut self,
+        socket: &mut WebSocketStream<S>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Result<Option<PendingWrite>, DriverError>> {
+        if !self.session.probe_write_ready()
+            || !matches!(
+                self.shared.lock().commands.front(),
+                Some(Command::Controller(_))
+            )
+        {
+            return Poll::Ready(Ok(None));
+        }
+        std::task::ready!(Pin::new(&mut *socket).poll_ready(cx)).map_err(websocket_error)?;
+        let shared = self.shared.clone();
+        let Some((Command::Controller(command), mut credit)) =
+            shared.pop_command_if(|c| matches!(c, Command::Controller(_)))
+        else {
+            return Poll::Ready(Ok(None));
+        };
+        if let Some(waiting) = self.send_controller(command) {
+            shared
+                .lock()
+                .commands
+                .push_front(Command::Controller(waiting));
+            credit.queued = true;
+            return Poll::Ready(Ok(None));
+        }
+        let Some(write) = self
+            .session
+            .next_write(self.clock.domain.milliseconds())
+            .map_err(session_error)?
+        else {
+            return Poll::Ready(Ok(None));
+        };
+        Poll::Ready(
+            PendingWrite::begin_ready(socket, &mut self.session, &self.clock, write).map(Some),
+        )
     }
     fn end_reason(&self, terminal: DriverError) -> DriverError {
         // The peer's authenticated unpair also wins when a local cancel interrupts its goodbye.
@@ -1823,7 +1906,7 @@ enum Step {
         Option<Result<Message, Error>>,
         Result<ReceiveStamp, DriverError>,
     ),
-    ClockWrite(Result<PendingWrite, DriverError>),
+    Started(Result<PendingWrite, DriverError>),
     Written(Result<(), Error>),
     Admission(AdmissionId, Result<bool, DriverError>),
     Candidate(AttemptId, Result<Candidate, DriverError>),
@@ -1945,7 +2028,7 @@ async fn run(
             .chain(Some(permit.expires))
             .min();
         p.update(pending.is_some(), transport_deadline);
-        if let Some((c, mut credit)) = shared.pop_command() {
+        if let Some((c, credit)) = shared.pop_command_if(|c| !matches!(c, Command::Controller(_))) {
             // Session validation shares the same input and parse-copy allowance as pending enqueues.
             let result = match c {
                 Command::Send(m) => match p.session.send(m, p.clock.domain.milliseconds()) {
@@ -1958,15 +2041,7 @@ async fn run(
                     .map_err(session_error)
                     .and_then(|e| p.events(e)),
                 Command::PlayerState(update) => p.send_player_state(update),
-                Command::Controller(command) => {
-                    if let Some(waiting) = p.send_controller(command) {
-                        // The next pass tries again, ahead of every later command.
-                        let waiting = Command::Controller(waiting);
-                        shared.lock().commands.push_front(waiting);
-                        credit.queued = true;
-                    }
-                    Ok(())
-                }
+                Command::Controller(_) => unreachable!("controller waits for socket readiness"),
             };
             drop(credit);
             if let Err(e) = result {
@@ -2015,9 +2090,14 @@ async fn run(
             } else {
                 match poll_clock_write(&mut socket, cx, &mut p.session, &mut p.clock) {
                     Poll::Ready(Ok(Some(write))) => {
-                        return Poll::Ready(Step::ClockWrite(Ok(write)));
+                        return Poll::Ready(Step::Started(Ok(write)));
                     }
-                    Poll::Ready(Err(error)) => return Poll::Ready(Step::ClockWrite(Err(error))),
+                    Poll::Ready(Err(error)) => return Poll::Ready(Step::Started(Err(error))),
+                    _ => {}
+                }
+                match p.poll_controller_write(&mut socket, cx) {
+                    Poll::Ready(Ok(Some(write))) => return Poll::Ready(Step::Started(Ok(write))),
+                    Poll::Ready(Err(error)) => return Poll::Ready(Step::Started(Err(error))),
                     _ => {}
                 }
                 if !control_flush && pong_due.is_none() && Instant::now() >= ping_due {
@@ -2055,7 +2135,7 @@ async fn run(
         let result = match step {
             Step::Tick => Ok(()),
             Step::Silent => Err(DriverError::Deadline),
-            Step::ClockWrite(result) => match result {
+            Step::Started(result) => match result {
                 Ok(write) => {
                     pending = Some((write, Instant::now() + Duration::from_millis(l.write_ms)));
                     Ok(())
@@ -2447,7 +2527,7 @@ mod resource_tests {
                 body: br#"{"type":"client/goodbye","payload":{"client_transmitted":1}}"#.to_vec(),
             })
             .unwrap();
-        let (command, credit) = handle.shared.pop_command().unwrap();
+        let (command, credit) = handle.shared.pop_command_if(|_| true).unwrap();
         assert_eq!(handle.observer().observation().command_entries, 1);
         assert_eq!(
             handle
@@ -2809,18 +2889,7 @@ fn poll_clock_write<S: AsyncRead + AsyncWrite + Unpin>(
     let Some(write) = session.time_probe_write(t1).map_err(session_error)? else {
         return Poll::Ready(Ok(None));
     };
-    let mut pending = PendingWrite {
-        write,
-        started: false,
-    };
-    if let Err(error) = pending.start_ready(socket) {
-        let _ = session.complete_write(
-            pending.write.id,
-            WriteResult::Uncertain,
-            clock.domain.milliseconds(),
-        );
-        return Poll::Ready(Err(websocket_error(error)));
-    }
+    let pending = PendingWrite::begin_ready(socket, session, clock, write)?;
     if let Err(error) = clock.started(token, t1) {
         let _ = session.complete_write(
             pending.write.id,

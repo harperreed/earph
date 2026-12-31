@@ -1325,6 +1325,59 @@ fn upstream_commands_go_to_the_server_only_while_it_offers_them_and_leave_the_lo
 }
 
 #[test]
+fn a_restored_offer_never_revives_a_withdrawn_request() {
+    use SendspinUpstreamCommand::{Next, Pause, Seek};
+    let mut session = controlled();
+    let generation = session.sendspin_connection().unwrap().generation;
+    report(&mut session, SendspinTransportPhase::Streaming, 0, None);
+    let all = [Next, Seek, Pause];
+    offer(&mut session, &all, Some(1000));
+    applied(&mut session, "next", Some("player-1"), upstream("next"));
+    applied(&mut session, "edge", Some("player-1"), seek(500));
+    applied(&mut session, "past", Some("player-1"), seek(501));
+    applied(&mut session, "pause", Some("player-1"), upstream("pause"));
+    offer(&mut session, &[Seek, Pause], Some(500));
+    offer(&mut session, &all, Some(1000));
+    for (command, position_ms) in [(Seek, Some(500)), (Pause, None)] {
+        assert_eq!(
+            session.take_sendspin_upstream(generation),
+            Some(SendspinUpstreamRequest {
+                command,
+                position_ms
+            })
+        );
+    }
+    assert_eq!(session.take_sendspin_upstream(generation), None);
+    let unsent = |session: &Session| {
+        let state = session.snapshot();
+        let observed = session.sendspin_snapshot().observation.unwrap();
+        assert_eq!(
+            state.observation.sendspin().unwrap().upstream,
+            observed.upstream
+        );
+        observed.upstream.unsent
+    };
+    assert_eq!(unsent(&session), 2);
+    let mut update = SendspinSourceObservation::new(SendspinTransportPhase::Streaming, 480);
+    update.upstream.unsent = 3;
+    session.observe_sendspin(generation, update).unwrap();
+    assert_eq!(unsent(&session), 5);
+    report(&mut session, SendspinTransportPhase::Reconnecting, 0, None);
+    let fence = session.sendspin_connection().unwrap();
+    let mut restored = SendspinSourceObservation::new(SendspinTransportPhase::AwaitingStream, 0);
+    restored.reconnects = 1;
+    let event = SendspinSourceEvent {
+        epochs: fence.epochs,
+        observation: restored,
+        error: None,
+    };
+    session
+        .advance_sendspin(generation, event, session.snapshot().monotonic_ns + 1)
+        .unwrap();
+    assert_eq!(unsent(&session), 0);
+}
+
+#[test]
 fn a_local_session_sends_nothing_upstream() {
     let mut session = controlled();
     report(&mut session, SendspinTransportPhase::Streaming, 0, None);

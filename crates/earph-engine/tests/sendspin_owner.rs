@@ -2464,11 +2464,25 @@ mod linux {
         assert_eq!(bench.offered()["sent"], 2);
         // A reconnect keeps the choice of the session: the next hello declares both roles again.
         peer.abandon();
-        let again = peer::PlayerPeer::accept(&bench.listener);
+        let mut again = peer::PlayerPeer::accept(&bench.listener);
         assert_eq!(
             *again.declared_roles(),
             json!(["player@v1", "controller@v1", "metadata@v1", "artwork@v1"])
         );
+        again.activate_roles(both);
+        bench.serve(&mut again, "the restored player awaits a stream", |bench| {
+            bench.phase() == "awaiting_stream"
+        });
+        let restored = bench.offered();
+        assert_eq!(restored["commands"], json!([]));
+        assert_eq!(restored["sent"], 0);
+        assert_eq!(restored["unsent"], 0);
+        assert_eq!(restored["malformed_offers"], 0);
+        let refused = bench.upstream(json!({"command":"pause"}));
+        assert_eq!(refused["error"]["code"], "CAPABILITY_UNSUPPORTED");
+        offer(&bench, &mut again, &["play", "pause"]);
+        send(&bench, &mut again, "play");
+        assert_eq!(bench.offered()["sent"], 1);
         bench.shutdown();
     }
     /// A stop right after a takeover cancels both sources. A shutdown in a handover exits in time.

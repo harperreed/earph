@@ -496,7 +496,9 @@ Core admits it only while the server's latest offer holds it, and every refusal 
 
 An applied receipt says that Core admitted the command and raised the revision. It changes no transport state, no mute, and no queue.
 The Host runtime hands the command to Network on its next pass through `SendspinWorker::control`.
-Network checks the offer again when the socket can take the command, because a newer state may have withdrawn it.
+Core and Network each remove waiting commands as soon as they observe a withdrawal.
+A smaller seek range removes only seeks past its limit. Restoring an offer cannot revive a discarded command.
+Network checks the offer again when the socket can take the command.
 The session writes one application message at a time, so a command waits behind a player state and keeps its place.
 A lost connection drops a command that still waits in Core, so no command reaches a later connection.
 

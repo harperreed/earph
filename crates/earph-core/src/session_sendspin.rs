@@ -335,6 +335,7 @@ impl Session {
                 && !self.state.software_gain_zero,
             observation: None,
             upstream: Default::default(),
+            withdrawn: 0,
         });
         self.local_boundary = None;
         self.local_admission = None;
@@ -514,7 +515,6 @@ impl Session {
         observation.upstream.controller = fence.controller;
         let mut next = self.state.clone();
         next.monotonic_ns = now_ns;
-        next.observation = observation.into();
         if observation.phase != SendspinTransportPhase::Closed {
             // The source refused a control and still runs.
             if event.error.is_some() {
@@ -624,12 +624,7 @@ impl Session {
             self.clear_sendspin_display();
         }
         if let Some(connection) = &mut self.sendspin.connection {
-            // A connection that takes nothing sends nothing. A lost one reports no offer,
-            // so a waiting command never reaches a later connection.
-            if observation.upstream.commands == Default::default() {
-                connection.upstream.clear();
-            }
-            connection.record(observation);
+            self.state.observation = connection.record(observation).into();
             connection.open = open;
             connection.prepared = prepared;
         }
@@ -673,9 +668,8 @@ impl Session {
             None
         };
         if let Some(connection) = &mut self.sendspin.connection {
-            connection.record(observation);
+            self.state.observation = connection.record(observation).into();
         }
-        self.state.observation = observation.into();
         if let Some((revision, event_sequence)) = marks {
             self.state.revision = revision;
             self.state.event_sequence = event_sequence;
