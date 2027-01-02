@@ -1996,6 +1996,7 @@ impl Session {
                 if !self.local_playback_enabled {
                     return Err(STATE);
                 }
+                next.output_id = Some(output.device_id.clone());
                 next.output_consented = true;
                 ReceiptStatus::Applied
             }
@@ -2074,6 +2075,8 @@ impl Session {
                 if &output.device_id != device_id || &output.profile_id != profile_id {
                     return Err(STALE);
                 }
+                // A restored output stays unidentified until this approval names it.
+                next.output_id = Some(device_id.clone());
                 next.output_consented = true;
                 ReceiptStatus::Applied
             }

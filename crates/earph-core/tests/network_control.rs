@@ -1833,3 +1833,26 @@ fn a_network_start_takes_the_output_from_sendspin_only_with_takeover() {
     assert_eq!(stale.code, ErrorCode::StaleSession);
     assert_eq!(s.snapshot(), state);
 }
+
+#[test]
+fn approving_a_restored_output_identifies_it_for_later_playback() {
+    let selected = supported();
+    for approve in [
+        json!({"method":"output.consent","device_id":"dac","profile_id":"profile"}),
+        json!({"method":"output.choose","output":selected.checkpoint().output}),
+    ] {
+        let mut s = Session::restore_owner(
+            ZoneId::new("main").unwrap(),
+            OwnerId::new("owner").unwrap(),
+            ControlLimits::default(),
+            selected.checkpoint(),
+        )
+        .unwrap();
+        s.enable_local_playback();
+        assert_eq!(s.snapshot().output_id, None);
+        let c = command(&s, "approve", approve);
+        let receipt = s.submit(c);
+        assert_eq!(receipt.status, ReceiptStatus::Applied, "{receipt:?}");
+        assert_eq!(s.snapshot().output_id, Some(DeviceId::new("dac").unwrap()));
+    }
+}
