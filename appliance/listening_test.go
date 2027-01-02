@@ -74,6 +74,11 @@ func newListeningRoom(t *testing.T) listeningRoom {
 		t.Fatal(err)
 	}
 	l := listeningRoom{t, r, dir}
+	// Start a real player, so that a repeated join of Room A takes the retry path.
+	l.command("join", joinRoomA, 200)
+	if l.player.State().Phase == "idle" {
+		t.Fatal("room A has no player to replace")
+	}
 	l.play("A")
 	l.refresh(context.Background())
 	if view := l.view(); view.Listening.Title != "A" || view.SoundMessage != "EQ bypassed." {
@@ -122,6 +127,7 @@ func (l listeningRoom) command(path, body string, want int) {
 // The command must end within the three seconds that the room gives a read.
 func (l listeningRoom) during(command func()) {
 	l.Helper()
+	began := time.Now()
 	hold, held := filepath.Join(l.dir, "hold"), filepath.Join(l.dir, "held")
 	if err := os.WriteFile(hold, nil, 0600); err != nil {
 		l.Fatal(err)
@@ -143,6 +149,10 @@ func (l listeningRoom) during(command func()) {
 		l.Fatal(err)
 	}
 	<-done
+	// A read that timed out reports nothing, which would look like a discarded one.
+	if elapsed := time.Since(began); elapsed >= 3*time.Second {
+		l.Fatalf("the held read timed out after %v, so this run proves nothing", elapsed)
+	}
 }
 
 const (
