@@ -39,6 +39,20 @@ pub(crate) struct Pending {
     /// Signals that the complete Stop reply was written to the client socket.
     pub stop_written: Option<Receiver<()>>,
 }
+/// Says whether a failed accept can succeed later, because it lacked a descriptor or memory, or lost its peer.
+fn accept_recovers(error: &std::io::Error) -> bool {
+    use rustix::io::Errno;
+    Errno::from_io_error(error).is_some_and(|code| {
+        [
+            Errno::MFILE,
+            Errno::NFILE,
+            Errno::NOBUFS,
+            Errno::NOMEM,
+            Errno::CONNABORTED,
+        ]
+        .contains(&code)
+    })
+}
 pub(crate) struct Server {
     pub requests: Receiver<Pending>,
     stop: Arc<AtomicBool>,
@@ -64,6 +78,10 @@ impl Server {
                         continue;
                     }
                     Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(error) if accept_recovers(&error) => {
+                        thread::sleep(Duration::from_millis(50));
+                        continue;
+                    }
                     Err(_) => break,
                 };
                 if !peer_matches_owner(&stream, rustix::process::geteuid().as_raw()) {
@@ -155,6 +173,16 @@ mod tests {
         os::unix::{fs::DirBuilderExt, net::UnixStream},
     };
 
+    #[test]
+    fn a_shortage_during_accept_passes_but_a_broken_listener_does_not() {
+        use rustix::io::Errno;
+        for code in [Errno::MFILE, Errno::NFILE, Errno::NOMEM, Errno::CONNABORTED] {
+            assert!(accept_recovers(&code.into()), "{code}");
+        }
+        for code in [Errno::BADF, Errno::INVAL] {
+            assert!(!accept_recovers(&code.into()), "{code}");
+        }
+    }
     #[test]
     fn a_connected_peer_must_match_the_expected_owner() {
         let (peer, _client) = UnixStream::pair().unwrap();

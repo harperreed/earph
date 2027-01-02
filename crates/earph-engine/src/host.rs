@@ -411,7 +411,12 @@ pub(crate) fn serve(
                 }
             }
             Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            Err(RecvTimeoutError::Disconnected) => {
+                return Err(EngineError::new(
+                    ErrorCode::InternalFault,
+                    "the local control listener stopped",
+                ));
+            }
         }
     }
 }
@@ -474,8 +479,12 @@ impl OwnerControl<'_> {
                         ..
                     }
             );
-        let capacity =
-            !needs_worker || worker.has_capacity_for(safety, 1 + usize::from(replacing_network));
+        let admission = if needs_worker {
+            worker.admission(safety, 1 + usize::from(replacing_network))
+        } else {
+            Ok(())
+        };
+        let capacity = admission.is_ok();
         let view = worker.view.clone();
         let mut persistence_error = None;
         let mut dispatched_early = false;
@@ -520,15 +529,12 @@ impl OwnerControl<'_> {
                 let shutdown = matches!(command.payload, Command::OwnerShutdown);
                 cancel_for(worker, shutdown, capacity);
             }
-            if !capacity {
+            if let Err(refusal) = admission {
                 if safety {
                     worker.cancel_active();
                     admission_failure = Some(ErrorCode::SourceBusy);
                 }
-                return Err(EngineError::new(
-                    ErrorCode::SourceBusy,
-                    "playback control queue is full",
-                ));
+                return Err(refusal);
             }
             if command.payload.activates_graph() {
                 graphs.validate_activation(staged)?;
@@ -706,7 +712,7 @@ impl OwnerControl<'_> {
             && let Err(error) = if command.payload.activates_graph() {
                 graphs.activate(worker, session)
             } else if matches!(command.payload, Command::SendspinStart { .. }) {
-                retire_for_sendspin(before.source, worker)
+                retire_for_sendspin(before.source, after.epochs.session, worker)
             } else if before.source == Some(SourceKind::Sendspin)
                 // A takeover starts a new session, and its start action retires this source.
                 && after.epochs.session == before.epochs.session
@@ -975,15 +981,16 @@ fn cancel_for(worker: &Worker, shutdown: bool, capacity: bool) {
 }
 /// Closes the local source that a Sendspin takeover replaces, before the credential load begins.
 /// The Sendspin start reaches the worker later, so the outgoing source must not play until then.
-/// The worker keeps a close failure and refuses that start with it.
+/// The worker keeps a close failure for the `successor` session and refuses that start with it.
 fn retire_for_sendspin(
     outgoing: Option<SourceKind>,
+    successor: u64,
     worker: &mut Worker,
 ) -> Result<(), EngineError> {
     if outgoing != Some(SourceKind::LocalFile) {
         return Ok(());
     }
-    worker.send(Action::RetireSource)
+    worker.send(Action::RetireSource { successor })
 }
 /// The Sendspin source takes settings and one stop. Pause reaches the worker before the commit.
 fn dispatch_sendspin(

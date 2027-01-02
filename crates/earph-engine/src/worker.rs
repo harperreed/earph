@@ -67,6 +67,14 @@ pub(crate) const COMMANDS: usize = ORDINARY_COMMANDS + 32;
 const FAILED: EngineError =
     EngineError::new(ErrorCode::OutputFault, "playback worker is unavailable");
 const BUSY: EngineError = EngineError::new(ErrorCode::SourceBusy, "playback control queue is full");
+const CLOSING: EngineError = EngineError::new(
+    ErrorCode::SourceBusy,
+    "the previous source is still closing; try again",
+);
+const PRESSURED: EngineError = EngineError::new(
+    ErrorCode::SourceBusy,
+    "playback events are waiting for the Engine; try again",
+);
 const ENDED: EngineError = EngineError::new(
     ErrorCode::CapabilityUnsupported,
     "source ended before reposition",
@@ -216,7 +224,9 @@ pub(crate) enum Action {
     StopSendspin,
     /// Closes the source that a Sendspin takeover replaces. The Sendspin start follows later,
     /// and a failed close refuses that start.
-    RetireSource,
+    RetireSource {
+        successor: u64,
+    },
     AcknowledgeSourceTerminal(SourceTerminalToken),
     AcknowledgeDsdRetirement(SourceTerminalToken),
     Shutdown,
@@ -228,7 +238,7 @@ impl Action {
             Self::Pause(_)
                 | Self::Stop(_)
                 | Self::StopSendspin
-                | Self::RetireSource
+                | Self::RetireSource { .. }
                 | Self::Shutdown
                 | Self::RetireNetwork(_)
         ) || matches!(self, Self::Settings(settings) if settings.snapshot.muted || settings.snapshot.software_gain_zero)
@@ -401,15 +411,29 @@ impl Worker {
             progress,
         }
     }
+    /// Says whether these actions fit now, and otherwise what stands in their way.
+    pub fn admission(&self, safety: bool, actions: usize) -> Result<(), EngineError> {
+        let limit = if safety { COMMANDS } else { ORDINARY_COMMANDS };
+        if self.shutdown_sent {
+            Err(FAILED)
+        } else if !safety && self.retiring.load(Ordering::Acquire) {
+            Err(CLOSING)
+        } else if !self.event_pressure.allows(safety, actions) {
+            Err(PRESSURED)
+        } else if self
+            .queued
+            .load(Ordering::Acquire)
+            .checked_add(actions)
+            .is_none_or(|queued| queued > limit)
+        {
+            Err(BUSY)
+        } else {
+            Ok(())
+        }
+    }
+    #[cfg(test)]
     pub fn has_capacity_for(&self, safety: bool, actions: usize) -> bool {
-        !self.shutdown_sent
-            && self.event_pressure.allows(safety, actions)
-            && (safety || !self.retiring.load(Ordering::Acquire))
-            && self
-                .queued
-                .load(Ordering::Acquire)
-                .checked_add(actions)
-                .is_some_and(|queued| queued <= if safety { COMMANDS } else { ORDINARY_COMMANDS })
+        self.admission(safety, actions).is_ok()
     }
     /// Records that the owner shuts down. Call it before the cancel that ends the active source.
     pub fn announce_shutdown(&self) {
@@ -474,7 +498,7 @@ impl Worker {
         if matches!(
             action,
             Action::Stop(_)
-                | Action::RetireSource
+                | Action::RetireSource { .. }
                 | Action::Shutdown
                 | Action::Start { .. }
                 | Action::StartNetwork { .. }
@@ -2829,6 +2853,17 @@ impl DsdRetirement {
         }
     }
 }
+/// A close failure of the source that one Sendspin session replaces. That session may never start,
+/// because its credentials can fail first, and a later session must not inherit the failure.
+struct TakeoverFailure {
+    successor: u64,
+    error: EngineError,
+}
+impl TakeoverFailure {
+    fn refuses(self, start: Epochs) -> Option<EngineError> {
+        (self.successor == start.session).then_some(self.error)
+    }
+}
 fn retire_for_start(
     playback: &mut Option<ActiveSource>,
     retirement: &mut DsdRetirement,
@@ -3149,7 +3184,7 @@ fn run(
     let mut deferred_start = None;
     let mut seek_failure = None;
     // The close failure of a source that a Sendspin takeover retired, until that start arrives.
-    let mut takeover_failure: Option<EngineError> = None;
+    let mut takeover_failure: Option<TakeoverFailure> = None;
     loop {
         // A failed publication between a command and rendering must retire the source even
         // if the host has already resumed by the next turn.
@@ -3496,7 +3531,10 @@ fn run(
                         &events,
                         ActiveSource::stop,
                     );
-                    if let Err(error) = takeover_failure.take().map_or(retired, Err) {
+                    let refusal = takeover_failure
+                        .take()
+                        .and_then(|failure| failure.refuses(settings.snapshot.epochs));
+                    if let Err(error) = refusal.map_or(retired, Err) {
                         sendspin::refuse_start(
                             settings.snapshot.epochs,
                             &observation,
@@ -3523,7 +3561,7 @@ fn run(
                     .map(|source| ActiveSource::Sendspin(Box::new(source)));
                     Ok(())
                 }
-                Action::RetireSource => {
+                Action::RetireSource { successor } => {
                     stopped = None;
                     terminal = None;
                     let reserved = playback
@@ -3536,7 +3574,8 @@ fn run(
                         &events,
                         ActiveSource::stop,
                     )
-                    .err();
+                    .err()
+                    .map(|error| TakeoverFailure { successor, error });
                     if let Some((context, current)) = reserved {
                         clear_reservation(&view, context);
                         clear_reservation(&view, current);
@@ -4323,7 +4362,7 @@ pub(crate) mod tests {
                     cancel: Arc::new(AtomicBool::new(true)),
                 }
             } else {
-                Action::RetireSource
+                Action::RetireSource { successor: 1 }
             };
             worker.send(action).unwrap();
             worker
@@ -8688,6 +8727,31 @@ pcm.earph_fault { type file slave.pcm null file "/dev/full" format raw }
             worker.send(action).unwrap();
             assert_eq!(next_drain(&worker).0, epochs);
         }
+    }
+    #[test]
+    fn a_takeover_failure_refuses_only_the_session_that_replaced_the_source() {
+        let failure = || TakeoverFailure {
+            successor: 2,
+            error: FAILED,
+        };
+        let start = |session| Epochs {
+            session,
+            ..settings(true).snapshot.epochs
+        };
+        assert_eq!(failure().refuses(start(2)), Some(FAILED));
+        assert_eq!(failure().refuses(start(3)), None);
+    }
+    #[test]
+    fn refused_admission_names_its_cause() {
+        let (mut worker, _receiver) = admission();
+        worker.retiring.store(true, Ordering::Release);
+        assert_eq!(worker.admission(false, 1), Err(CLOSING));
+        assert_eq!(worker.admission(true, 1), Ok(()));
+        worker.retiring.store(false, Ordering::Release);
+        for _ in 0..ORDINARY_COMMANDS {
+            worker.send(Action::Settings(settings(false))).unwrap();
+        }
+        assert_eq!(worker.admission(false, 1), Err(BUSY));
     }
     #[test]
     fn ordinary_saturation_preserves_mute_and_stop_admission_in_fifo_order() {

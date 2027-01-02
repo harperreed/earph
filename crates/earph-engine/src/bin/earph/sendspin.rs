@@ -152,7 +152,12 @@ fn stream(
             println!();
         }
     };
-    let (mut line, mut shown, mut unmuted) = (String::new(), None, false);
+    let (mut line, mut shown) = (String::new(), None);
+    // `--listener-mute` leaves the mute with the Engine.
+    let mut unmute = arguments
+        .listener_keep_muted
+        .is_none()
+        .then(Unmute::default);
     let mut first_missing_read = None;
     loop {
         if interrupted.load(Ordering::Relaxed) {
@@ -175,7 +180,9 @@ fn stream(
                 }
                 if link.reap_finished_host()? {
                     finish(&line);
-                    if !arguments.json {
+                    if arguments.json {
+                        println!("{}", json!({"phase":"ended","end":"engine_stopped"}));
+                    } else {
                         println!("result   ended: the Engine stopped");
                     }
                     return Ok(0);
@@ -194,13 +201,25 @@ fn stream(
         if state["session_id"] == session {
             // The session starts muted. The Engine allows the unmute once the server knows this player.
             let prepared = matches!(state["transport"].as_str(), Some("buffering" | "playing"));
-            if arguments.listener_keep_muted.is_none() && prepared && !unmuted {
-                unmuted = link
-                    .mutate(
-                        json!({"method": "mute.set", "muted": false}),
-                        Target::Exact(session),
-                    )
-                    .is_ok();
+            if prepared && let Some(pending) = &mut unmute {
+                match link.mutate(
+                    json!({"method": "mute.set", "muted": false}),
+                    Target::Exact(session),
+                ) {
+                    Ok(_) => unmute = None,
+                    Err(failure) => {
+                        if pending.refused(Instant::now()) {
+                            finish(&line);
+                            if arguments.json {
+                                println!(
+                                    "{}",
+                                    json!({"phase":state["sendspin_playback"]["phase"],"transport":state["transport"],"muted_reason":failure.message})
+                                );
+                            }
+                            eprintln!("earph: still muted: {}", failure.message);
+                        }
+                    }
+                }
             }
             line = status_line(&state);
             let change = Some((phase(&state), state["muted"] == true));
@@ -235,8 +254,12 @@ fn stream(
                 }
                 return Err(failure(&code, &state["sendspin_playback"]));
             }
-            // The Engine reports no reason for a clean end.
-            if !arguments.json {
+            if arguments.json {
+                println!(
+                    "{}",
+                    json!({"phase":"ended","end":state["sendspin_playback"]["last_end"]})
+                );
+            } else {
                 println!(
                     "result   ended: another command stopped the stream, or the server closed the connection before it knew this player"
                 );
@@ -252,6 +275,21 @@ fn stream(
     }
 }
 
+/// An unmute that the Engine has not accepted yet. The Engine refuses it briefly while a stream starts.
+#[derive(Default)]
+struct Unmute {
+    refused_since: Option<Instant>,
+    told: bool,
+}
+impl Unmute {
+    /// Records one refusal. Returns true once, when the refusals have lasted too long to be a start.
+    fn refused(&mut self, now: Instant) -> bool {
+        let since = *self.refused_since.get_or_insert(now);
+        let tell = !self.told && now.duration_since(since) >= Duration::from_secs(2);
+        self.told |= tell;
+        tell
+    }
+}
 /// Refuses an ALSA buffer that holds more audio than the lead time that this player declares.
 /// A track change leaves the audio in that buffer to play on, and the Engine starts no Sendspin source for it.
 /// `kept` says that the command kept the Engine's approved output, so its `--buffer` changed nothing.

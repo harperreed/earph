@@ -51,7 +51,7 @@ mod linux {
     use std::{
         fs,
         net::{IpAddr, TcpListener, UdpSocket},
-        os::unix::fs::DirBuilderExt,
+        os::unix::fs::{DirBuilderExt, PermissionsExt},
         path::PathBuf,
         process::{Child, Command, Output, Stdio},
         sync::atomic::{AtomicU64, Ordering},
@@ -68,7 +68,7 @@ mod linux {
         if chosen.as_deref() == Some("credential-helper") {
             return helper::run();
         }
-        let cases: [(&str, fn()); 30] = [
+        let cases: [(&str, fn()); 31] = [
             ("plays", plays_the_stream_shows_status_and_ends_on_a_stop),
             (
                 "missing_output",
@@ -121,6 +121,10 @@ mod linux {
             (
                 "upstream",
                 transport_verbs_go_to_the_server_and_stop_stays_local,
+            ),
+            (
+                "blocked_unmute",
+                a_refused_unmute_says_why_the_stream_stays_silent,
             ),
             ("stop", stop_from_another_terminal_ends_the_command),
             ("quit", quit_from_another_terminal_ends_the_command),
@@ -899,7 +903,8 @@ mod linux {
     /// The server closes cleanly before it activates the player role, so it never knew this player.
     fn a_clean_close_before_the_server_accepts_the_player_ends_without_a_retry() {
         let bench = Bench::new();
-        let mut player = bench.sendspin(&["--server", &bench.url(), "--server-key", &bench.key]);
+        let target = ["--server", &bench.url(), "--server-key", &bench.key];
+        let mut player = bench.sendspin(&target);
         bench.await_connection(&mut player);
         // The peer authenticates the client and sends only an idle activation.
         peer::PlayerPeer::accept(&bench.listener).close();
@@ -913,6 +918,14 @@ mod linux {
             bench.listener.peek_pending().is_none(),
             "a server that never knew this player gets no second connection"
         );
+        let mut player = bench.sendspin(&[&target[..], &["--json"]].concat());
+        bench.await_connection(&mut player);
+        peer::PlayerPeer::accept(&bench.listener).close();
+        let output = player.finish();
+        assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+        let last: Value =
+            serde_json::from_str(text(&output.stdout).lines().last().unwrap()).unwrap();
+        assert_eq!(last, json!({"phase":"ended","end":"peer_closed"}));
         bench.no_engine_remains();
     }
     /// The server drops every new connection at once, so the delay between attempts doubles.
@@ -1048,6 +1061,65 @@ mod linux {
         let output = player.finish();
         assert_eq!(output.status.code(), Some(0));
         assert!(text(&output.stdout).contains("result   ended"));
+        bench.no_engine_remains();
+    }
+    /// A restored filter graph keeps the Engine muted until a controller activates that graph.
+    fn a_refused_unmute_says_why_the_stream_stays_silent() {
+        let bench = Bench::new();
+        let runtime = bench.directory.join("rt");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .recursive(true)
+            .create(&runtime)
+            .unwrap();
+        let port = json!({"domain":"pcm","sample_rate_hz":48000,"channels":"stereo",
+            "precision":"float64","max_quantum_frames":64});
+        let volume = json!({"software_cap_db":0.0,"hardware_cap_db":null});
+        let checkpoint = json!({"schema_version":1,"revision":3,
+            "queue":{"entries":[],"selected":null,"counter":0},
+            "volume_policy":volume,"local_volume_policy":volume,"configured_profile":null,
+            "output":null,"profile_catalog":[],"profile_associations":[],
+            "graph_intent":{
+                "graph":{"schema_version":1,"nodes":[
+                    {"id":"input","kind":{"kind":"input"},"format":port},
+                    {"id":"output","kind":{"kind":"output"},"format":port}],
+                    "edges":[{"from":"input","to":"output","from_port":0,"to_port":0}],"output":"output"},
+                "processing":{"kind":"float64","quantization":"round_ties_away_saturate_no_dither"}}});
+        let file = runtime.join("queue.json");
+        fs::write(&file, checkpoint.to_string()).unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+        for json in [false, true] {
+            let (url, key) = (bench.url(), bench.key.clone());
+            let target = ["--server", &url, "--server-key", &key, "--json"];
+            let mut player = bench.sendspin(&target[..if json { 5 } else { 4 }]);
+            bench.await_connection(&mut player);
+            let mut peer = peer::PlayerPeer::accept(&bench.listener);
+            peer.activate_player();
+            let started = Instant::now();
+            peer.serve_until("the refusal persists", || {
+                started.elapsed() > Duration::from_secs(4)
+            });
+            let stop = bench.earph(&["stop"]).finish();
+            assert_eq!(stop.status.code(), Some(0), "{}", text(&stop.stderr));
+            let output = player.finish();
+            let (stdout, stderr) = (text(&output.stdout), text(&output.stderr));
+            let shown = if json { &stdout } else { &stderr };
+            assert_eq!(
+                shown
+                    .matches("prepare and activate the configured graph")
+                    .count(),
+                1,
+                "{stdout}{stderr}"
+            );
+            if json {
+                let blocked = stdout
+                    .lines()
+                    .map(|line| serde_json::from_str::<Value>(line).unwrap())
+                    .find(|record| !record["muted_reason"].is_null())
+                    .unwrap();
+                assert!(blocked["phase"].is_string(), "{blocked}");
+            }
+        }
         bench.no_engine_remains();
     }
     fn stop_from_another_terminal_ends_the_command() {
