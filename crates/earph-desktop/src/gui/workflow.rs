@@ -330,6 +330,29 @@ enum Task {
     },
 }
 impl Task {
+    /// Names the control that a person used, for a message about that control.
+    fn action_name(&self) -> &'static str {
+        let (Self::Preflight { command, .. }
+        | Self::VolumePreflight { command, .. }
+        | Self::Discovery { command, .. }
+        | Self::Diagnostic { command, .. }
+        | Self::ProfileBefore { command, .. }) = self
+        else {
+            return "The last action";
+        };
+        match command {
+            Command::Pause => "Pause",
+            Command::Resume => "Resume",
+            Command::Seek { .. } | Command::SeekEntry { .. } | Command::SeekDsd { .. } => "Seek",
+            Command::Mute { muted: true } => "Mute",
+            Command::Mute { muted: false } => "Unmute",
+            Command::VolumeSet { .. } | Command::VolumeSetGuarded { .. } => "Volume",
+            Command::QueueAppend { .. } | Command::QueueAppendDirectory { .. } => "Add to queue",
+            Command::QueueRemove { .. } => "Remove from queue",
+            Command::QueueMove { .. } => "Move in queue",
+            _ => "The last action",
+        }
+    }
     fn edits_foreground(&self) -> bool {
         matches!(
             self,
@@ -3210,20 +3233,26 @@ impl GuiController {
     fn cancel_waiting_after_observation_error(&mut self, background_observation: bool) {
         // Product actions perform their own fresh preflight after this failed read.
         // A read fence failure must not silently discard that explicit intent.
-        if !background_observation
-            || !matches!(
-                self.waiting_edit.as_ref(),
-                Some(
-                    Task::VolumePreflight { .. }
-                        | Task::Preflight { play: Some(_), .. }
-                        | Task::Preflight {
-                            command: Command::OutputSelect { .. } | Command::OutputChoose { .. },
-                            ..
-                        }
-                )
+        let keeps_its_own_preflight = matches!(
+            self.waiting_edit.as_ref(),
+            Some(
+                Task::VolumePreflight { .. }
+                    | Task::Preflight { play: Some(_), .. }
+                    | Task::Preflight {
+                        command: Command::OutputSelect { .. } | Command::OutputChoose { .. },
+                        ..
+                    }
             )
-        {
-            self.waiting_edit = None;
+        );
+        if background_observation && keeps_its_own_preflight {
+            return;
+        }
+        if let Some(task) = self.waiting_edit.take() {
+            // Later reads clear an observation error, so the dropped action reports its own.
+            self.error = Some(format!(
+                "{} was not sent, because Earph could not confirm the current playback. Try it again.",
+                task.action_name()
+            ));
         }
     }
     fn outcome(

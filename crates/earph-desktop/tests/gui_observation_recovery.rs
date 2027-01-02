@@ -137,6 +137,13 @@ fn revised_queue_page_retries_once_and_never_rebases_a_waiting_edit() {
         "the queued edit kept its old revision"
     );
     assert!(
+        gui.error()
+            .unwrap()
+            .starts_with("Add to queue was not sent"),
+        "{:?}",
+        gui.error()
+    );
+    assert!(
         gui.busy(),
         "a changed page must start a fresh read immediately"
     );
