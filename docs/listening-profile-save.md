@@ -68,6 +68,7 @@ Cancellation can settle a receipt before worker resources retire.
 During retirement, another save, source preparation, or graph preparation returns `SOURCE_BUSY`.
 Stop, emergency mute, and owner shutdown remain available.
 The worker releases its allocation reservation only after matching completion.
+If the worker ends without a completion, its exit releases that reservation and keeps a settled receipt.
 
 The catalog holds at most 32 profiles.
 Profile documents allow 8 KiB, graphs allow 128 KiB, and checkpoints allow 2 MiB.

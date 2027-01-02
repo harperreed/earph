@@ -36,9 +36,9 @@ struct Completion {
     id: RequestId,
     output: Output,
 }
-#[derive(Clone, Copy)]
 enum Kind {
-    Profile,
+    /// The binding outlives a settled save. Core frees its worker slot only for this binding.
+    Profile(ProfileSaveBinding),
     Diagnostic,
 }
 struct Active {
@@ -128,7 +128,7 @@ impl ArtifactJobs {
             let job = session.profile_work().ok_or(INVALID)?;
             (
                 job.request_id.clone(),
-                Kind::Profile,
+                Kind::Profile(job.binding.clone()),
                 Task::Profile {
                     job: Box::new(job),
                     catalog: session.profile_records()?,
@@ -164,7 +164,7 @@ impl ArtifactJobs {
         session.expire_diagnostic_work(now);
         if let Some(active) = &self.active {
             let cancel = match active.kind {
-                Kind::Profile => session
+                Kind::Profile(_) => session
                     .profile_work()
                     .is_none_or(|j| j.request_id != active.id),
                 Kind::Diagnostic => session.diagnostic_cancel_requested(&active.id),
@@ -199,16 +199,15 @@ impl ArtifactJobs {
                                     )?;
                                 }
                             }
-                            Kind::Profile => {
-                                if let Some(job) = session.profile_work() {
-                                    let _ = session.complete_profile_work(
-                                        &job.request_id,
-                                        &job.binding,
-                                        now,
-                                        Err(runtime::IO),
-                                        |_| Ok(()),
-                                    );
-                                }
+                            Kind::Profile(binding) => {
+                                // A save that already settled keeps its receipt and only frees its slot.
+                                let _ = session.complete_profile_work(
+                                    &active.id,
+                                    &binding,
+                                    now,
+                                    Err(runtime::IO),
+                                    |_| Ok(()),
+                                );
                             }
                         }
                     }
@@ -263,5 +262,154 @@ impl Drop for ArtifactJobs {
             while self.receiver.try_recv().is_ok() {}
             let _ = join.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use earph_core::{
+        control::{Command, CommandEnvelope, ControlLimits, Receipt, ReceiptStatus},
+        ids::{OwnerId, ProfileId, ZoneId},
+    };
+
+    fn envelope(session: &Session, id: &str, payload: Command) -> CommandEnvelope {
+        let state = session.snapshot();
+        CommandEnvelope {
+            schema_version: 1,
+            request_id: RequestId::new(id).unwrap(),
+            zone_id: state.zone_id,
+            owner_id: state.owner_id,
+            session_id: state.session_id,
+            expected_revision: Some(state.revision),
+            payload,
+        }
+    }
+    fn save(session: &Session, id: &str) -> CommandEnvelope {
+        let draft = serde_json::from_value(serde_json::json!({"name":"Owned","source_policy":"local_file","fidelity":"compatible_conversion",
+            "output":{"backend":"alsa","route":"system","device_id":"owned","manual_setup":null},
+            "volume":{"mode":"software","software_cap_millidecibels":-20000,"hardware_cap_millidecibels":null},
+            "latency":{"mode":"balanced","max_resident_bytes":268435456,"max_preparation_bytes":268435456,"max_latency_frames":null},"corrections":[]})).unwrap();
+        let port = serde_json::json!({"domain":"pcm","sample_rate_hz":48000,"channels":"stereo","precision":"signed16","max_quantum_frames":64});
+        let graph = serde_json::from_value(serde_json::json!({"graph":{"schema_version":1,"output":"output","nodes":[
+            {"id":"input","kind":{"kind":"input"},"format":port},{"id":"output","kind":{"kind":"output"},"format":port}],
+            "edges":[{"from":"input","to":"output","from_port":0,"to_port":0}]},"processing":{"kind":"integer_bypass"}})).unwrap();
+        envelope(
+            session,
+            id,
+            Command::ProfilesCreate {
+                id: ProfileId::new(id).unwrap(),
+                draft: Arc::new(draft),
+                graph: Arc::new(graph),
+            },
+        )
+    }
+    /// Returns a submitted save whose worker takes the job and waits. Dropping the sender ends that
+    /// worker without a completion, as a panic in the real one does.
+    fn stranded() -> (Session, CommandEnvelope, ArtifactJobs, SyncSender<()>) {
+        let mut session = Session::new_owner(
+            ZoneId::new("main").unwrap(),
+            OwnerId::new("owner").unwrap(),
+            ControlLimits::default(),
+        );
+        let command = save(&session, "save");
+        assert_eq!(
+            session.submit_graph(command.clone(), 1).status,
+            ReceiptStatus::Accepted
+        );
+        let (sender, work) = mpsc::sync_channel::<Work>(1);
+        let (complete, receiver) = mpsc::sync_channel(1);
+        let (release, held) = mpsc::sync_channel::<()>(0);
+        let join = thread::spawn(move || {
+            let _complete: SyncSender<Completion> = complete;
+            let _work = work.recv();
+            let _ = held.recv();
+        });
+        let mut jobs = ArtifactJobs {
+            sender: Some(sender),
+            receiver,
+            active: None,
+            join: Some(join),
+        };
+        jobs.submit(&session, 1).unwrap();
+        (session, command, jobs, release)
+    }
+    fn poll(jobs: &mut ArtifactJobs, session: &mut Session, now: u64) {
+        // A lost worker has nothing to save, so a checkpoint write here would fail on this path.
+        jobs.poll(session, now, Path::new("/nonexistent/earph"), "lost")
+            .unwrap();
+    }
+    fn lose_worker(
+        jobs: &mut ArtifactJobs,
+        session: &mut Session,
+        release: SyncSender<()>,
+        now: u64,
+    ) {
+        drop(release);
+        let end = Instant::now() + Duration::from_secs(10);
+        while !jobs.is_idle() {
+            assert!(Instant::now() < end, "the lost worker never retired");
+            poll(jobs, session, now);
+            thread::yield_now();
+        }
+    }
+    fn receipt(session: &mut Session, command: &CommandEnvelope) -> Receipt {
+        session.submit(command.clone())
+    }
+
+    #[test]
+    fn a_settled_save_frees_core_when_its_worker_is_lost() {
+        for (cause, now) in [("cancel", 2), ("timeout", u64::MAX)] {
+            let (mut session, command, mut jobs, release) = stranded();
+            if cause == "cancel" {
+                jobs.cancel(&mut session);
+            }
+            poll(&mut jobs, &mut session, now);
+            let settled = receipt(&mut session, &command);
+            assert_eq!(settled.status, ReceiptStatus::Cancelled, "{cause}");
+            // The worker still lives, so both layers keep its slot.
+            assert!(!jobs.is_idle() && session.artifact_worker_busy(), "{cause}");
+            let before = session.snapshot();
+            lose_worker(&mut jobs, &mut session, release, now);
+            assert!(!session.artifact_worker_busy(), "{cause}");
+            assert_eq!(receipt(&mut session, &command), settled, "{cause}");
+            let after = session.snapshot();
+            assert_eq!(
+                (after.revision, after.event_sequence),
+                (before.revision, before.event_sequence),
+                "{cause}"
+            );
+            assert!(session.profile_references().is_empty(), "{cause}");
+        }
+    }
+    #[test]
+    fn a_running_save_fails_when_its_worker_is_lost() {
+        let (mut session, command, mut jobs, release) = stranded();
+        lose_worker(&mut jobs, &mut session, release, 2);
+        assert!(!session.artifact_worker_busy());
+        let failed = receipt(&mut session, &command);
+        assert_eq!(failed.status, ReceiptStatus::Failed);
+        assert_eq!(failed.error, Some(runtime::IO));
+    }
+    #[test]
+    fn a_lost_worker_cannot_free_the_slot_of_another_save() {
+        let (mut session, _, mut jobs, release) = stranded();
+        let job = session.profile_work().unwrap();
+        session.cancel_artifact_work();
+        let _ = session.complete_profile_work(
+            &job.request_id,
+            &job.binding,
+            2,
+            Err(runtime::IO),
+            |_| Ok(()),
+        );
+        let next = save(&session, "next");
+        assert_eq!(
+            session.submit_graph(next.clone(), 2).status,
+            ReceiptStatus::Accepted
+        );
+        lose_worker(&mut jobs, &mut session, release, 2);
+        assert!(session.artifact_worker_busy());
+        assert_eq!(receipt(&mut session, &next).status, ReceiptStatus::Accepted);
     }
 }
