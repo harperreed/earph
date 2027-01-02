@@ -11,6 +11,46 @@ private enum OwnedWindowError: Error { case missingMouseEvents, missingPixels, m
 func ownedWindowPixels(in view: NSView) throws -> CGImage {
     view.layoutSubtreeIfNeeded()
     guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { throw OwnedWindowError.missingPixels }
+    return try ownedWindowPixels(in: view, bitmap: bitmap)
+}
+
+// Redraw text at 2x because recognition can drop letters from a display without Retina scaling.
+@MainActor
+func ownedTextPixels(in view: NSView) throws -> CGImage {
+    view.layoutSubtreeIfNeeded()
+    let scale: CGFloat = 2
+    guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int((view.bounds.width * scale).rounded(.up)),
+                                        pixelsHigh: Int((view.bounds.height * scale).rounded(.up)), bitsPerSample: 8,
+                                        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                        bytesPerRow: 0, bitsPerPixel: 0) else { throw OwnedWindowError.missingPixels }
+    bitmap.size = view.bounds.size
+    var redrawn: [(CALayer, CGFloat)] = []
+    func redraw(_ layer: CALayer, at scale: CGFloat) {
+        layer.contentsScale = scale
+        layer.setNeedsDisplay()
+        layer.displayIfNeeded()
+    }
+    func drawsItself(_ layer: CALayer) -> Bool {
+        if layer.delegate is NSView { return true }
+        return [#selector(CALayer.draw(in:)), #selector(CALayer.display)].contains {
+            class_getMethodImplementation(type(of: layer), $0) != class_getMethodImplementation(CALayer.self, $0)
+        }
+    }
+    func sharpen(_ layer: CALayer) {
+        // Album art is assigned to its layer without drawing code, so a redraw would erase it.
+        if layer.contents != nil, layer.contentsScale < scale, drawsItself(layer) {
+            redrawn.append((layer, layer.contentsScale))
+            redraw(layer, at: scale)
+        }
+        layer.sublayers?.forEach(sharpen)
+    }
+    if let layer = view.layer { sharpen(layer) }
+    defer { for (layer, original) in redrawn { redraw(layer, at: original) } }
+    return try ownedWindowPixels(in: view, bitmap: bitmap)
+}
+
+@MainActor
+private func ownedWindowPixels(in view: NSView, bitmap: NSBitmapImageRep) throws -> CGImage {
     view.cacheDisplay(in: view.bounds, to: bitmap)
     guard let content = bitmap.cgImage,
           let context = CGContext(data: nil, width: content.width, height: content.height,
@@ -33,7 +73,7 @@ func ownedWindowPixels(in view: NSView) throws -> CGImage {
 
 @MainActor
 func recognizedText(in view: NSView) throws -> [VNRecognizedText] {
-    let image = try ownedWindowPixels(in: view)
+    let image = try ownedTextPixels(in: view)
     func recognize(revision: Int) throws -> [VNRecognizedText] {
         let request = VNRecognizeTextRequest()
         request.revision = revision
