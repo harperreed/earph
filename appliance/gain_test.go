@@ -67,6 +67,8 @@ func TestRoomLiveGainAfterSaveFailure(t *testing.T) {
 	}
 	mutate(map[string]any{"method": "output.select", "output": map[string]any{"backend": "alsa", "route": "system", "endpoint": "room_gain_null", "device_id": "room-test", "profile_id": "room-test", "period_frames": 480, "buffer_frames": 1920, "volume_mode": "software", "fidelity": "compatible_conversion"}})
 	mutate(map[string]any{"method": "output.consent", "device_id": "room-test", "profile_id": "room-test"})
+	// This test starts the Engine itself, so it also declares that the Engine accepts controls.
+	r.player.helper = helperReady
 	r.listening, err = ReadListening(ctx, r.runtime)
 	if err != nil {
 		t.Fatal(err)

@@ -41,6 +41,7 @@ type listeningRoom struct {
 type listeningView struct {
 	Listening    ListeningObservation
 	SoundMessage string `json:"sound_message"`
+	SoundState   string `json:"sound_state"`
 }
 
 // newListeningRoom returns a room that already plays track A, and saved a bypass for its streams.
@@ -218,7 +219,7 @@ func TestReadOlderThanGainChangeIsDiscarded(t *testing.T) {
 	l.during(func() {
 		l.commands.Lock()
 		defer l.commands.Unlock()
-		if err := l.saveGain(l.snapshot(), func(obs *ListeningObservation) { obs.VolumeDB = "-20.000" }); err != nil {
+		if err := l.saveGain(l.snapshot(), true, func(obs *ListeningObservation) { obs.VolumeDB = "-20.000" }); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -228,5 +229,19 @@ func TestReadOlderThanGainChangeIsDiscarded(t *testing.T) {
 	l.refresh(context.Background())
 	if view := l.view(); view.Listening.Title != "A2" || view.Listening.VolumeDB != "-40" {
 		t.Errorf("the next read did not publish the Engine's state: %+v", view.Listening)
+	}
+}
+
+func TestSoundStatusFollowsTheStream(t *testing.T) {
+	l := newListeningRoom(t)
+	if view := l.view(); view.SoundState != "bypassed" {
+		t.Errorf("an applied bypass is reported as %q", view.SoundState)
+	}
+	if err := os.WriteFile(filepath.Join(l.dir, "state.json"), []byte(`{"source":null,"owner_id":"o"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	l.refresh(context.Background())
+	if view := l.view(); view.Listening.StreamID != "" || view.SoundState != "saved" || view.SoundMessage != "Saved for the next stream." {
+		t.Errorf("an ended stream still reports its sound: %+v", view)
 	}
 }

@@ -29,17 +29,23 @@ import (
 var assets embed.FS
 
 type room struct {
-	dir, runtime            string
-	key                     []byte
-	player                  *Player
-	commands                sync.Mutex
-	connectionSavePending   bool // A failed Join, Pair or Leave may already have replaced room.json.
-	mu                      sync.RWMutex
-	config                  settings
-	listening               ListeningObservation
-	listeningRevision       uint64 // Changes when a command outdates every read still in flight.
-	soundMessage, attempted string
+	dir, runtime          string
+	key                   []byte
+	player                *Player
+	commands              sync.Mutex
+	connectionSavePending bool // A failed Join, Pair or Leave may already have replaced room.json.
+	mu                    sync.RWMutex
+	config                settings
+	listening             ListeningObservation
+	listeningRevision     uint64 // Changes when a command outdates every read still in flight.
+	sound                 soundStatus
+	attempted             string // The stream that last received the chosen sound.
 }
+
+// soundStatus names what became of the chosen sound. Clients read State; Message is for people.
+type soundStatus struct{ State, Message string }
+
+var soundSaved = soundStatus{"saved", "Saved for the next stream."}
 
 func openRoom(dir, binary string) (*room, error) {
 	if err := privateDir(dir); err != nil {
@@ -151,7 +157,7 @@ func (r *room) handler() http.Handler {
 	mux.HandleFunc("GET /api/room", func(w http.ResponseWriter, req *http.Request) {
 		r.mu.RLock()
 		defer r.mu.RUnlock()
-		reply(w, 200, map[string]any{"settings": r.config, "player": r.player.State(), "listening": r.listening, "sound_message": r.soundMessage})
+		reply(w, 200, map[string]any{"settings": r.config, "player": r.player.State(), "listening": r.listening, "sound_message": r.sound.Message, "sound_state": r.sound.State})
 	})
 	mux.HandleFunc("GET /api/outputs", func(w http.ResponseWriter, req *http.Request) {
 		ctx, cancel := context.WithTimeout(req.Context(), 4*time.Second)
@@ -262,14 +268,15 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 			reject(w, 400, "Choose a level between −96 and 0 dB.")
 			return
 		}
+		live := false
 		if cfg.Wanted {
-			if err = r.player.SetVolume(ctx, *body.DB); err != nil {
+			if live, err = r.player.SetVolume(ctx, *body.DB); err != nil {
 				reject(w, 409, err.Error())
 				return
 			}
 		}
 		cfg.Player.VolumeDB = *body.DB
-		err = r.saveGain(cfg, func(obs *ListeningObservation) { obs.VolumeDB = json.Number(nativeVolume(*body.DB)) })
+		err = r.saveGain(cfg, live, func(obs *ListeningObservation) { obs.VolumeDB = json.Number(nativeVolume(*body.DB)) })
 	case "mute":
 		var body struct {
 			Muted *bool `json:"muted"`
@@ -281,14 +288,15 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 			reject(w, 400, "Choose mute or unmute.")
 			return
 		}
+		live := false
 		if cfg.Wanted {
-			if err = r.player.SetMuted(ctx, *body.Muted); err != nil {
+			if live, err = r.player.SetMuted(ctx, *body.Muted); err != nil {
 				reject(w, 409, err.Error())
 				return
 			}
 		}
 		cfg.Player.Muted = *body.Muted
-		err = r.saveGain(cfg, func(obs *ListeningObservation) { obs.ListenerMuted = body.Muted })
+		err = r.saveGain(cfg, live, func(obs *ListeningObservation) { obs.ListenerMuted = body.Muted })
 	case "presets":
 		var preset DSPPreset
 		if !decode(w, req, &preset) {
@@ -323,7 +331,7 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 		if err = r.save(cfg); err == nil {
 			r.mu.Lock()
 			r.attempted = ""
-			r.soundMessage = "Saved for the next stream."
+			r.sound = soundSaved
 			r.mu.Unlock()
 			r.apply(ctx, cfg)
 		}
@@ -344,19 +352,20 @@ func (r *room) forgetPlayer() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.listening = ListeningObservation{}
-	r.attempted, r.soundMessage = "", ""
+	r.attempted, r.sound = "", soundStatus{}
 	r.listeningRevision++
 }
 
-func (r *room) saveGain(cfg settings, applied func(*ListeningObservation)) error {
-	if cfg.Wanted {
+// saveGain keeps a control for restart. A live control also outdates every read still in flight.
+func (r *room) saveGain(cfg settings, live bool, applied func(*ListeningObservation)) error {
+	if live {
 		r.mu.Lock()
 		applied(&r.listening)
 		r.listeningRevision++
 		r.mu.Unlock()
 	}
 	err := r.save(cfg)
-	if cfg.Wanted && err != nil {
+	if live && err != nil {
 		return fmt.Errorf("Control applied. Could not confirm this setting was saved for restart: %w", err)
 	}
 	return err
@@ -374,20 +383,18 @@ func (r *room) apply(ctx context.Context, cfg settings) {
 	}
 	r.attempted = id
 	r.mu.Unlock()
-	msg, err := ApplyDSP(ctx, r.runtime, *cfg.AppliedPreset, cfg.Bypass)
-	if err == nil {
-		if cfg.Bypass {
-			msg = "EQ bypassed."
-		} else {
-			msg = "Playing with " + cfg.AppliedPreset.Name + "."
-		}
-	} else if errors.Is(err, ErrNoStream) {
-		msg = "Saved for the next stream."
-	} else if err != nil {
-		msg = "Could not apply sound settings: " + err.Error()
+	sound := soundStatus{"active", "Playing with " + cfg.AppliedPreset.Name + "."}
+	_, err := ApplyDSP(ctx, r.runtime, *cfg.AppliedPreset, cfg.Bypass)
+	switch {
+	case errors.Is(err, ErrNoStream):
+		sound = soundSaved
+	case err != nil:
+		sound = soundStatus{"failed", "Could not apply sound settings: " + err.Error()}
+	case cfg.Bypass:
+		sound = soundStatus{"bypassed", "EQ bypassed."}
 	}
 	r.mu.Lock()
-	r.soundMessage = msg
+	r.sound = sound
 	r.mu.Unlock()
 }
 
@@ -432,6 +439,9 @@ func (r *room) refresh(ctx context.Context) {
 	r.listening = obs
 	if obs.StreamID == "" {
 		r.attempted = ""
+		if r.sound.State != "" {
+			r.sound = soundSaved
+		}
 	}
 	r.mu.Unlock()
 	apply, stop := context.WithTimeout(ctx, 8*time.Second)

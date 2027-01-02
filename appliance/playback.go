@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"net"
 	"net/netip"
@@ -43,6 +44,16 @@ type PlayerState struct {
 	ExpiresAt time.Time `json:"expires_at,omitzero"`
 }
 
+// helperState says what the playback helper can take. A control sent during setup would make the helper's own
+// commands stale, and the helper then exits.
+type helperState int
+
+const (
+	helperAbsent helperState = iota
+	helperStarting
+	helperReady
+)
+
 type Player struct {
 	binary, runtime string
 	operations      sync.Mutex
@@ -53,6 +64,8 @@ type Player struct {
 	cancel          context.CancelFunc
 	done            chan struct{}
 	inventory       chan struct{}
+	controls        sync.Mutex // Keeps each control in order with the helper's state. Take it before mu.
+	helper          helperState
 }
 
 func NewPlayer(binary, runtime string) *Player {
@@ -77,8 +90,15 @@ func roomAddress(value string) (string, error) {
 	return "ws://" + net.JoinHostPort(ip.String(), strconv.Itoa(int(port))) + "/sendspin", nil
 }
 
-func validGain(db float64) bool        { return !math.IsNaN(db) && db >= -120 && db <= 0 }
-func (p *Player) update(s PlayerState) { p.mu.Lock(); defer p.mu.Unlock(); p.state = s }
+func validGain(db float64) bool { return !math.IsNaN(db) && db >= -120 && db <= 0 }
+func (p *Player) update(s PlayerState) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if s.Phase != p.state.Phase || s.Message != p.state.Message {
+		log.Printf("Room player %s: %s", s.Phase, s.Message)
+	}
+	p.state = s
+}
 func (p *Player) State() PlayerState {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -136,6 +156,9 @@ func (p *Player) Outputs(ctx context.Context) ([]PlayerDevice, error) {
 	}
 	return out, nil
 }
+
+var errOutputMissing = errors.New("the selected output is unavailable; reconnect it or choose another")
+
 func (p *Player) requireOutput(ctx context.Context, id string) error {
 	devices, err := p.Outputs(ctx)
 	if err != nil {
@@ -146,7 +169,26 @@ func (p *Player) requireOutput(ctx context.Context, id string) error {
 			return nil
 		}
 	}
-	return errors.New("the selected output is unavailable; reconnect it or choose another")
+	return errOutputMissing
+}
+
+// awaitOutput waits until the selected output is listed. It returns false when the player stops first.
+func (p *Player) awaitOutput(ctx context.Context, id string) bool {
+	for ctx.Err() == nil {
+		err := p.requireOutput(ctx, id)
+		if err == nil {
+			return true
+		}
+		if ctx.Err() != nil {
+			return false
+		}
+		p.update(PlayerState{Phase: "retrying", Message: err.Error()})
+		select {
+		case <-ctx.Done():
+		case <-time.After(5 * time.Second):
+		}
+	}
+	return false
 }
 
 func nativeError(action string, err error) error {
@@ -170,30 +212,84 @@ func (p *Player) control(ctx context.Context, args ...string) error {
 }
 func nativeVolume(db float64) string { return strconv.FormatFloat(db, 'f', 3, 64) }
 
-func (p *Player) SetVolume(ctx context.Context, db float64) error {
+// SetVolume reports whether a running helper took the level. Otherwise the next ready helper takes it.
+func (p *Player) SetVolume(ctx context.Context, db float64) (bool, error) {
 	if !validGain(db) {
-		return errors.New("volume must be between -120 and 0 dB")
+		return false, errors.New("volume must be between -120 and 0 dB")
 	}
-	if err := p.control(ctx, "volume", nativeVolume(db)); err != nil {
-		return err
+	p.controls.Lock()
+	defer p.controls.Unlock()
+	live := p.helper == helperReady
+	if live {
+		if err := p.control(ctx, "volume", nativeVolume(db)); err != nil {
+			return false, err
+		}
 	}
 	p.mu.Lock()
 	p.gain = db
 	p.mu.Unlock()
-	return nil
+	return live, nil
 }
-func (p *Player) SetMuted(ctx context.Context, muted bool) error {
-	command := "unmute"
+func muteCommand(muted bool) string {
 	if muted {
-		command = "mute"
+		return "mute"
 	}
-	if err := p.control(ctx, command); err != nil {
-		return err
+	return "unmute"
+}
+
+// SetMuted reports whether a running helper took the change, as SetVolume does.
+func (p *Player) SetMuted(ctx context.Context, muted bool) (bool, error) {
+	p.controls.Lock()
+	defer p.controls.Unlock()
+	live := p.helper == helperReady
+	if live {
+		if err := p.control(ctx, muteCommand(muted)); err != nil {
+			return false, err
+		}
 	}
 	p.mu.Lock()
 	p.muted = muted
 	p.mu.Unlock()
+	return live, nil
+}
+
+// launch returns the controls that a new helper starts with.
+func (p *Player) launch() (gain float64, muted bool) {
+	p.controls.Lock()
+	defer p.controls.Unlock()
+	p.helper = helperStarting
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.gain, p.muted
+}
+
+// ready gives the helper every control that changed since its launch, then opens it to direct controls.
+func (p *Player) ready(ctx context.Context, gain float64, muted bool) error {
+	p.controls.Lock()
+	defer p.controls.Unlock()
+	if p.helper == helperReady {
+		return nil
+	}
+	p.mu.Lock()
+	wantedGain, wantedMute := p.gain, p.muted
+	p.mu.Unlock()
+	if wantedGain != gain {
+		if err := p.control(ctx, "volume", nativeVolume(wantedGain)); err != nil {
+			return err
+		}
+	}
+	if wantedMute != muted {
+		if err := p.control(ctx, muteCommand(wantedMute)); err != nil {
+			return err
+		}
+	}
+	p.helper = helperReady
 	return nil
+}
+func (p *Player) helperGone() {
+	p.controls.Lock()
+	defer p.controls.Unlock()
+	p.helper = helperAbsent
 }
 func (p *Player) Stop() {
 	p.operations.Lock()
@@ -252,20 +348,8 @@ func (p *Player) start(cfg PlayerConfig, allowPair, forcePair bool) error {
 	go func() {
 		defer close(done)
 		defer cancel()
-		for !checked {
-			if ctx.Err() != nil {
-				return
-			}
-			if err := p.requireOutput(ctx, cfg.Output); err == nil {
-				break
-			} else {
-				p.update(PlayerState{Phase: "retrying", Message: err.Error()})
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(5 * time.Second):
-			}
+		if !checked && !p.awaitOutput(ctx, cfg.Output) {
+			return
 		}
 		if err := p.run(ctx, cfg, address, allowPair, forcePair); err != nil && ctx.Err() == nil {
 			p.update(PlayerState{Phase: "error", Message: err.Error()})
@@ -446,16 +530,25 @@ func (p *Player) run(ctx context.Context, cfg PlayerConfig, address string, allo
 	delay := time.Second
 	for ctx.Err() == nil {
 		p.update(PlayerState{Phase: "connecting", Message: "Connecting to Music Assistant"})
-		p.mu.Lock()
-		gain := p.gain
+		gain, muted := p.launch()
 		mute := "off"
-		if p.muted {
+		if muted {
 			mute = "on"
 		}
-		p.mu.Unlock()
 		args := []string{"sendspin", "--json", "--server", address, "--server-key", key, "--endpoint", cfg.Output, "--listener-mute", mute, "--volume", nativeVolume(gain)}
 		var end, fault string
-		err = p.events(ctx, cfg.Name, args, func(e nativeEvent) {
+		var refused error
+		helper, stopHelper := context.WithCancel(ctx)
+		err = p.events(helper, cfg.Name, args, func(e nativeEvent) {
+			if e.Phase != "" && e.Phase != "failed" && refused == nil {
+				// A helper that keeps an outdated level must not play. Start another one at the wanted level.
+				if refused = p.ready(helper, gain, muted); refused != nil {
+					stopHelper()
+				}
+			}
+			if refused != nil {
+				return
+			}
 			switch e.Phase {
 			case "awaiting_stream", "streaming":
 				allowPair = false
@@ -468,6 +561,8 @@ func (p *Player) run(ctx context.Context, cfg PlayerConfig, address string, allo
 				fault = e.Error
 			}
 		})
+		stopHelper()
+		p.helperGone()
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -479,9 +574,18 @@ func (p *Player) run(ctx context.Context, cfg PlayerConfig, address string, allo
 			allowPair = false
 			continue
 		}
-		if err != nil && (fault == "AUTH_DENIED" || !slices.Contains([]string{"lost", "connect_failed", "upgrade_failed", "peer_closed", "deadline"}, end)) {
+		if fault == "DEVICE_UNAVAILABLE" || fault == "OUTPUT_FAULT" {
+			// A reconnected output resumes, as it does at boot. A fault on a listed output needs attention.
+			if errors.Is(p.requireOutput(ctx, cfg.Output), errOutputMissing) {
+				if !p.awaitOutput(ctx, cfg.Output) {
+					return ctx.Err()
+				}
+				continue
+			}
+		}
+		if refused == nil && err != nil && (fault == "AUTH_DENIED" || !slices.Contains([]string{"lost", "connect_failed", "upgrade_failed", "peer_closed", "deadline"}, end)) {
 			if fault == "DEVICE_UNAVAILABLE" {
-				return errors.New("the selected output is unavailable; reconnect it or choose another")
+				return errOutputMissing
 			}
 			return err
 		}
