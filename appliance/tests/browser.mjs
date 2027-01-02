@@ -79,7 +79,8 @@ async function checkControlStates() {
   await room.route("**/api/*", async (route) => {
     const request = route.request(), name = new URL(request.url()).pathname.slice(5);
     const json = (body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
-    if (name === "outputs") return json(outputs);
+    if (name === "outputs")
+      return outputs ? json(outputs) : route.fulfill({ status: 503, contentType: "application/json", body: '{"error":"No list."}' });
     if (name === "mute") {
       mutes.push((view.listening.listener_muted = request.postDataJSON().muted));
       return json(true);
@@ -141,6 +142,12 @@ async function checkControlStates() {
   await room.reload();
   await room.waitForFunction(() => document.querySelector("#output").options.length === 2);
   assert.equal(await room.locator("#output").inputValue(), "");
+
+  // A failed output list says nothing about the room's own connection.
+  outputs = null;
+  await room.reload();
+  await room.getByText("No list.", { exact: true }).waitFor();
+  assert.equal(await room.locator("#connection").textContent(), "Connected");
   await room.close();
   console.log("PASS command results, overlapping volume edits, lost service and an absent saved output");
 }

@@ -30,7 +30,9 @@ case "$1 $2" in
 		fi
 		sleep 0.01
 	done
-	echo '{"phase":"awaiting_stream"}'
+	echo '{"phase":null,"transport":"preparing"}'
+	until [ -e admitted ]; do sleep 0.01; done
+	echo '{"phase":"awaiting_stream","transport":"buffering"}'
 	until [ -e fault ]; do sleep 0.01; done
 	rm fault
 	echo '{"phase":"failed","error":"OUTPUT_FAULT","end":null}'
@@ -55,6 +57,7 @@ func newSupervised(t *testing.T) supervised {
 		t.Fatal(err)
 	}
 	s := supervised{t, NewPlayer(binary, filepath.Join(dir, "engine")), dir}
+	s.touch("admitted")
 	t.Cleanup(s.Stop)
 	return s
 }
@@ -92,6 +95,10 @@ var supervisedConfig = PlayerConfig{Name: "Room", Server: "192.168.1.5", Output:
 
 func TestControlsDuringHelperSetupWaitForTheHelper(t *testing.T) {
 	s := newSupervised(t)
+	// The server admits the player late. Audio can start only after that, so the controls must arrive before it.
+	if err := os.Remove(filepath.Join(s.dir, "admitted")); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Connect(supervisedConfig); err != nil {
 		t.Fatal(err)
 	}
@@ -103,10 +110,11 @@ func TestControlsDuringHelperSetupWaitForTheHelper(t *testing.T) {
 		t.Fatalf("mute during setup: live %v, %v", live, err)
 	}
 	s.touch("ready")
+	s.until("the waiting controls", 5*time.Second, func() bool {
+		return strings.HasSuffix(s.calls(), "volume -55.000\nmute\n")
+	})
+	s.touch("admitted")
 	s.until("connection", 5*time.Second, s.phase("connected"))
-	if calls := s.calls(); !strings.HasSuffix(calls, "volume -55.000\nmute\n") {
-		t.Errorf("the ready helper did not receive the waiting controls:\n%s", calls)
-	}
 	if live, err := s.SetVolume(context.Background(), -30); !live || err != nil {
 		t.Errorf("volume on a ready helper: live %v, %v", live, err)
 	}

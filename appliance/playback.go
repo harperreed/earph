@@ -540,7 +540,9 @@ func (p *Player) run(ctx context.Context, cfg PlayerConfig, address string, allo
 		var refused error
 		helper, stopHelper := context.WithCancel(ctx)
 		err = p.events(helper, cfg.Name, args, func(e nativeEvent) {
-			if e.Phase != "" && e.Phase != "failed" && refused == nil {
+			// The first status follows the helper's own setup, and comes before the server can start audio.
+			running := (e.Phase != "" || e.Transport != "") && e.Phase != "failed" && e.Phase != "ended"
+			if running && refused == nil {
 				// A helper that keeps an outdated level must not play. Start another one at the wanted level.
 				if refused = p.ready(helper, gain, muted); refused != nil {
 					stopHelper()

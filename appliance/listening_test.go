@@ -232,6 +232,22 @@ func TestReadOlderThanGainChangeIsDiscarded(t *testing.T) {
 	}
 }
 
+func TestUnsavedControlSaysItWaitsForThePlayer(t *testing.T) {
+	l := newListeningRoom(t)
+	l.player.helperGone()
+	file := filepath.Join(l.room.dir, "room.json")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(file, 0700); err != nil {
+		t.Fatal(err)
+	}
+	response := l.request("POST", "volume", `{"db":-20}`)
+	if response.Code != 503 || !strings.Contains(response.Body.String(), "next connection") {
+		t.Errorf("a kept but unsaved volume returned %d %s", response.Code, response.Body)
+	}
+}
+
 func TestSoundStatusFollowsTheStream(t *testing.T) {
 	l := newListeningRoom(t)
 	if view := l.view(); view.SoundState != "bypassed" {

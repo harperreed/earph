@@ -368,6 +368,9 @@ func (r *room) saveGain(cfg settings, live bool, applied func(*ListeningObservat
 	if live && err != nil {
 		return fmt.Errorf("Control applied. Could not confirm this setting was saved for restart: %w", err)
 	}
+	if cfg.Wanted && err != nil {
+		return fmt.Errorf("This control takes effect at the next connection. Could not confirm this setting was saved for restart: %w", err)
+	}
 	return err
 }
 

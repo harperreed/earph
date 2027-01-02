@@ -242,7 +242,12 @@ async function readRoom() {
   let next;
   do {
     outdated = false;
-    next = await api("room");
+    try {
+      next = await api("room");
+    } catch (err) {
+      if (state) el("connection").textContent = "Reconnecting…";
+      throw err;
+    }
   } while (outdated);
   state = next;
   render();
@@ -262,7 +267,6 @@ async function poll() {
     await refresh();
   } catch (err) {
     el("refresh-feedback").textContent = err.message;
-    if (state) el("connection").textContent = "Reconnecting…";
   }
   if (el("access").hidden) refreshTimer = setTimeout(poll, 1500);
 }
