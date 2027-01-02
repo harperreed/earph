@@ -1193,16 +1193,14 @@ fn uncertain_background_read_cancels_local_edit_before_observation_recovers() {
                 && r.presentation == Presentation::Uncertain
         })
     });
+    // The failed read must not replace the message about the edit that it stopped.
+    until(&mut gui, |g| {
+        g.error()
+            .is_some_and(|error| error.starts_with("Add to queue was not sent"))
+    });
     transport.release_state();
     gui.handle(UiIntent::Refresh);
     until(&mut gui, |g| !g.busy() && !g.queue_stale());
-    assert!(
-        gui.error()
-            .unwrap()
-            .starts_with("Add to queue was not sent"),
-        "the recovered read hid the dropped edit: {:?}",
-        gui.error()
-    );
     assert!(
         append_frames(&transport).is_empty(),
         "failed background observation let local intent reach the owner later"

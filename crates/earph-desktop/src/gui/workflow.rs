@@ -341,6 +341,7 @@ impl Task {
             return "The last action";
         };
         match command {
+            Command::SendspinStart { .. } => "Join",
             Command::Pause => "Pause",
             Command::Resume => "Resume",
             Command::Seek { .. } | Command::SeekEntry { .. } | Command::SeekDsd { .. } => "Seek",
@@ -3063,7 +3064,7 @@ impl GuiController {
                             if play_preflight {
                                 self.cancel_local_play();
                             }
-                            self.cancel_waiting_after_observation_error(background_observation);
+                            self.cancel_waiting_after_observation_error(background_observation, &e);
                             if background_observation {
                                 self.observation_error = Some(e);
                             } else {
@@ -3078,9 +3079,6 @@ impl GuiController {
                 if play_preflight {
                     self.cancel_local_play();
                 }
-                let dropped = self.waiting_edit.is_some();
-                self.cancel_waiting_after_observation_error(background_observation);
-                let dropped = dropped && self.waiting_edit.is_none();
                 let detail = owner_error_message(reply.as_ref());
                 let failure = match (&command, detail) {
                     (Command::VolumeSetGuarded { .. }, Some(detail)) => {
@@ -3101,7 +3099,7 @@ impl GuiController {
                     _ => format!("Request {presentation:?}; inspect its retained receipt"),
                 };
                 // A person needs to know about the action that was dropped more than about the read behind it.
-                if !(background_observation && dropped) {
+                if !self.cancel_waiting_after_observation_error(background_observation, &failure) {
                     self.error = Some(failure);
                 }
                 if presentation == Presentation::Uncertain {
@@ -3236,7 +3234,12 @@ impl GuiController {
             }
         }
     }
-    fn cancel_waiting_after_observation_error(&mut self, background_observation: bool) {
+    /// Returns true when it reported an action that a failed background read stopped.
+    fn cancel_waiting_after_observation_error(
+        &mut self,
+        background_observation: bool,
+        reason: &str,
+    ) -> bool {
         // Product actions perform their own fresh preflight after this failed read.
         // A read fence failure must not silently discard that explicit intent.
         let keeps_its_own_preflight = matches!(
@@ -3251,15 +3254,20 @@ impl GuiController {
             )
         );
         if background_observation && keeps_its_own_preflight {
-            return;
+            return false;
         }
-        if let Some(task) = self.waiting_edit.take() {
+        let Some(task) = self.waiting_edit.take() else {
+            return false;
+        };
+        if background_observation {
             // Later reads clear an observation error, so the dropped action reports its own.
             self.error = Some(format!(
-                "{} was not sent, because Earph could not confirm the current playback. Try it again.",
-                task.action_name()
+                "{} was not sent: {}. Try it again.",
+                task.action_name(),
+                reason.trim_end_matches('.')
             ));
         }
+        background_observation
     }
     fn outcome(
         &self,
