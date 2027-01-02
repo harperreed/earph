@@ -9,18 +9,20 @@ const say = (message) => {
   el("action-feedback").textContent = message;
 };
 let state,
+  volumeGesture = 0, // Counts slider edits, so that one finished edit cannot end a later one.
   editingVolume = false,
   first = true,
   presetNames = "",
   cover = "",
   coverRetry = 0;
 let refreshTimer,
-  loading = false;
+  reading, // The room read in flight.
+  outdated = false; // That read began before the latest request for fresh state.
 
 async function api(path, data) {
   const options =
     data === undefined
-      ? {}
+      ? { signal: AbortSignal.timeout(10000) }
       : {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -76,7 +78,8 @@ function time(ms) {
 }
 async function outputs() {
   const sel = el("output"),
-    saved = sel.value || state.settings.player.output;
+    configured = state.settings.player.output,
+    saved = sel.value || configured;
   const devices = (await api("outputs")) || [];
   sel.replaceChildren(
     new Option(
@@ -86,7 +89,7 @@ async function outputs() {
   );
   for (const d of devices) sel.add(new Option(d.name || d.id, d.id));
   if (devices.some((d) => d.id === saved)) sel.value = saved;
-  else if (devices.length === 1) sel.value = devices[0].id;
+  else if (!configured && devices.length === 1) sel.value = devices[0].id;
 }
 function editBand(band) {
   const row = document.createElement("fieldset");
@@ -235,18 +238,23 @@ function render() {
 }
 el("cover").onload = () => show("cover", true);
 el("cover").onerror = () => show("cover", false);
+async function readRoom() {
+  let next;
+  do {
+    outdated = false;
+    next = await api("room");
+  } while (outdated);
+  state = next;
+  render();
+  first = false;
+  el("refresh-feedback").textContent = "";
+}
+// Resolves after a read that began no earlier than this call, so a command always sees its own result.
 async function refresh() {
-  if (loading) return;
-  loading = true;
-  try {
-    state = await api("room");
-    render();
-    first = false;
-    if (!el("output").options.length) await outputs();
-    el("refresh-feedback").textContent = "";
-  } finally {
-    loading = false;
-  }
+  outdated = true;
+  reading ??= readRoom().finally(() => (reading = undefined));
+  await reading;
+  if (!el("output").options.length) await outputs();
 }
 async function poll() {
   clearTimeout(refreshTimer);
@@ -254,6 +262,7 @@ async function poll() {
     await refresh();
   } catch (err) {
     el("refresh-feedback").textContent = err.message;
+    if (state) el("connection").textContent = "Reconnecting…";
   }
   if (el("access").hidden) refreshTimer = setTimeout(poll, 1500);
 }
@@ -279,13 +288,15 @@ action("leave", "click", async () => {
 });
 el("volume").oninput = () => {
   editingVolume = true;
+  volumeGesture++;
   el("level").textContent = el("volume").value + " dB";
 };
 action("volume", "change", async () => {
+  const gesture = volumeGesture;
   try {
     await api("volume", { db: Number(el("volume").value) });
   } finally {
-    editingVolume = false;
+    if (gesture === volumeGesture) editingVolume = false;
     await refresh();
   }
 });

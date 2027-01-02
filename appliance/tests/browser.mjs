@@ -56,8 +56,98 @@ async function stop() {
     }
   }
 }
+// Serves a playing room from `view`, so that each reply can arrive in a chosen order.
+async function checkControlStates() {
+  const room = await browser.newPage({ ignoreHTTPSErrors: true });
+  const view = {
+    settings: {
+      wanted: true,
+      selected: "Flat",
+      presets: { Flat: { name: "Flat", preamp_db: 0, bands: [] } },
+      player: { name: "Room", server: "192.168.1.5", output: "room_fixture", volume_db: -40 },
+    },
+    player: { phase: "connected", message: "" },
+    listening: { stream_id: "s", title: "A", volume_db: -40, listener_muted: false },
+  };
+  const gate = () => {
+    let open;
+    const passed = new Promise((resolve) => (open = resolve));
+    return { passed, open };
+  };
+  let held, heldVolume, offline = false, outputs = [{ id: "room_fixture", name: "DAC" }];
+  const mutes = [];
+  await room.route("**/api/*", async (route) => {
+    const request = route.request(), name = new URL(request.url()).pathname.slice(5);
+    const json = (body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+    if (name === "outputs") return json(outputs);
+    if (name === "mute") {
+      mutes.push((view.listening.listener_muted = request.postDataJSON().muted));
+      return json(true);
+    }
+    if (name === "volume") {
+      const { db } = request.postDataJSON();
+      await heldVolume?.passed;
+      view.listening.volume_db = db;
+      return json(true);
+    }
+    if (offline) return route.abort();
+    const reply = structuredClone(view);
+    await held?.passed;
+    return json(reply);
+  });
+  const read = () => room.waitForRequest((request) => request.url().endsWith("/api/room"));
+  const answer = () => room.waitForResponse((response) => response.url().endsWith("/api/room"));
+  await room.goto(serviceURL);
+  const mute = room.locator("#mute");
+  await mute.waitFor({ state: "visible" });
+
+  // A read that began before the command must not decide what the button does next.
+  held = gate();
+  await read();
+  const sent = room.waitForResponse((response) => response.url().endsWith("/api/mute"));
+  await mute.click();
+  await sent;
+  await delay(100);
+  const release = held.open;
+  held = undefined;
+  release();
+  await room.waitForFunction(() => !document.querySelector("#mute").disabled);
+  assert.equal(await mute.textContent(), "Unmute");
+  await mute.click();
+  await room.waitForFunction(() => document.querySelector("#mute").textContent === "Mute");
+  assert.deepEqual(mutes, [true, false]);
+
+  // Finishing one volume change must not move the thumb of a drag that began meanwhile.
+  const slide = (value, kinds) => room.locator("#volume").evaluate((slider, [value, kinds]) => {
+    slider.value = value;
+    for (const kind of kinds) slider.dispatchEvent(new Event(kind));
+  }, [value, kinds]);
+  heldVolume = gate();
+  await slide(-30, ["input", "change"]);
+  await slide(-20, ["input"]);
+  heldVolume.open();
+  await answer();
+  await answer();
+  assert.equal(await room.locator("#volume").inputValue(), "-20");
+  await slide(-20, ["change"]);
+
+  offline = true;
+  await room.waitForFunction(() => document.querySelector("#connection").textContent === "Reconnecting…", null, { timeout: 8000 });
+  offline = false;
+  await room.waitForFunction(() => document.querySelector("#connection").textContent === "Connected", null, { timeout: 8000 });
+
+  // An absent saved DAC must not be replaced by whichever output remains.
+  outputs = [{ id: "hdmi", name: "HDMI" }];
+  await room.reload();
+  await room.waitForFunction(() => document.querySelector("#output").options.length === 2);
+  assert.equal(await room.locator("#output").inputValue(), "");
+  await room.close();
+  console.log("PASS command results, overlapping volume edits, lost service and an absent saved output");
+}
+let serviceURL;
 try {
   let url = await start();
+  serviceURL = url;
   const key = execFileSync(binary, ["access", "-state", dir], {
     encoding: "utf8",
   }).match(/#key=([\w-]+)/)[1];
@@ -108,7 +198,7 @@ try {
   );
   if (screenshot) await page.screenshot({ path: screenshot });
   await stop();
-  url = await start();
+  url = serviceURL = await start();
   await page.goto(url);
   await page.waitForFunction(
     () => document.querySelector("#presets")?.value === "Evening",
@@ -202,6 +292,7 @@ try {
   assert.equal(await confirmation.isVisible(), true);
   console.log("PASS refresh warning cleared after reconnect and the preset confirmation remained");
   console.log("PASS settings recovery after restart with an existing session and after login");
+  await checkControlStates();
   console.log(
     "PASS phone and desktop HTTPS controls, sole ALSA output, saved EQ and authenticated restart",
   );
