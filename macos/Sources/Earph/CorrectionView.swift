@@ -184,10 +184,13 @@ struct PackageView: View {
                     Button("Choose Parent…") { store.choosePath(directory: true) { destination = $0 + "/Earph Package" } }
                 }
                 HStack {
-                    Button("Inspect Package") { actions.command("profile_action", method: "profiles.package_inspect", fields: ["directory": .string(directory)]) }
-                    Button("Preview Selected Profile Package") { actions.command("profile_action", method: "profiles.package_preview", fields: ["profile": selectedReference]) }.disabled(selectedReference == .null)
+                    Group {
+                        Button("Inspect Package") { actions.command("profile_action", method: "profiles.package_inspect", fields: ["directory": .string(directory)]) }
+                        Button("Preview Selected Profile Package") { actions.command("profile_action", method: "profiles.package_preview", fields: ["profile": selectedReference]) }.disabled(selectedReference == .null)
+                    }.disabled(!actions.flag("control_edit_available"))
+                    // The pending review itself makes other edits unavailable.
                     Button("Cancel Local Review") { actions.send("cancel_local_package_review") }.disabled(!actions.flag("package_files_pending"))
-                }.disabled(!actions.flag("control_edit_available"))
+                }
                 ExactObservation("Package Candidate", value: candidate)
                 ForEach(Array(candidate["review_sources"].array.enumerated()), id: \.offset) { index, source in
                     HStack {

@@ -366,6 +366,10 @@ struct PairedServerSetup: View {
             guard listenerJoin, paired.count > 1, selected == nil else { return }
             selected = settings.preferredServer(in: paired, runtime: store.runtime, keychain: keychain)
         }
+        .onChange(of: selected) { _, key in
+            // A later choice in the picker replaces the server that the last pairing chose.
+            if expectedKey != nil, key != expectedKey { expectedKey = nil }
+        }
         .onChange(of: choice) { previous, key in
             storedAddress = key.flatMap(savedAddress)
             if let storedAddress { address = storedAddress }
