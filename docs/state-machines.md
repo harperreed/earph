@@ -1,6 +1,6 @@
 # Implemented state machines
 
-Scope: the Rust core, local owner, media decoder, native outputs, CLIs, harness, and evidence artifacts.
+Scope: the Rust core, local owner, media decoder, native outputs, CLIs, harness, evidence artifacts, Room appliance, and player apps.
 This inventory includes explicit enums and lifecycles previously encoded by flags, optional fields, counters, or file existence.
 Third-party internals and unimplemented product features are outside this inventory.
 
@@ -24,7 +24,7 @@ The later T05 spike adds a native adapter with its own explicit lifecycle.
 | Listening intent | `Session` owns `PlaybackIntent::Playing` or `Paused`, independently of buffering and reconfiguration. | Replace the unrestricted pending destination. Pause persists until resume or explicit start. |
 | Source ownership and generations | `Session` owns source/session IDs and [`Epochs`](../crates/earph-core/src/ids.rs). Start/takeover advances session; seek/reconfiguration advances stream. | Keep checked counters and exact target checks. Output may install only newer epochs. |
 | Asynchronous operations | `SessionSnapshot.operation` identifies pending transport work. Graph jobs and activation retain separate request correlation. | Keep graph acknowledgements from settling transport receipts. Acceptance and application remain distinct. |
-| Closing local source | `Session` retains a private pending-stop flag until source termination or replacement. | Reject preparation and repositioning while the worker closes the source. Receipt rotation cannot erase this state. |
+| Closing local source | `Session` retains a private `LocalBoundary` (pause, seek, or stop) until source termination or replacement. | Reject preparation and repositioning while the worker closes the source. Receipt rotation cannot erase this state. |
 | Request retention | `Session::submit` shares 1024 immutable command/receipt records. Same ID/content returns its receipt; changed content rejects. | Keep live graph references and one terminal graph record across history rotation. Preserve the full ordinary window. |
 | URI metadata staging | One owner stores one immutable unadmitted descriptor and a checked generation. | Expose bounded identity/count summaries; preserve playback and authorization. Clear explicitly and drop staging on restart. |
 | Diagnostic read | One owner cut binds a strict signal-path or metrics report to exact local identities. | Keep the binding private; replay the original report and use a fresh request for current facts. |
@@ -44,7 +44,7 @@ The later T05 spike adds a native adapter with its own explicit lifecycle.
 | Streaming replacement | The worker replaces execution at its actual accepted source frontier and publishes discarded held output. | Keep source and output epochs distinct. Preserve irrevocable native acknowledgments after cancellation. Leave audible source position unknown. |
 | Filter settlement | The compiler selects authored FIR support or bounded IIR truncation and carries per-node future envelopes. | Flush global zeros. Mask FIR-only output after authored support. Verify the final discarded-output bound before preparing a token. |
 | Correction assets | The [private store](../crates/earph-engine/src/assets.rs) validates source bytes, publishes immutable content identity, and freezes coefficients during preparation. | Preserve originals and failed writes. Reject conflicting objects, wrong geometry, and missing assets. Never resolve files during processing or activation. |
-| Source and tail periods | The worker owns `Feeding -> GraphTail -> BackendDrain -> Finished` and a source-or-tail pending period. | Retain partially written samples. Never reprocess retries or advance source offsets for tail frames. |
+| Source and tail periods | The worker owns `Feeding -> GraphTail -> BackendDrain -> Finished`, with `Reconfiguring` between formats, and a source-or-tail pending period. | Retain partially written samples. Never reprocess retries or advance source offsets for tail frames. |
 | Completed drain handoff | The worker retains one immutable completion token and final observation after releasing playback. | Reissue proof across matching mute generations and earlier-entry snapshots. Release only on exact acknowledgement or explicit stream replacement. |
 | Mute and gain intent | `Session` owns mute, gain caps, output consent, and fixed-output arming. | The worker applies admitted software gain. Hardware gain control remains unsupported. Restore caps without consent or arming. |
 | Event subscription | `Session::events_since` projects bounded events against a cursor. Pending activation reserves its final completion slot. | Keep sequence-based recovery. Nonterminal observations cannot exhaust completion capacity. Terminal source states cancel graph work. |
@@ -52,7 +52,7 @@ The later T05 spike adds a native adapter with its own explicit lifecycle.
 | Fixture production | [`FixtureSource`](../crates/earph-harness/src/fixture.rs) owns frame position, sequence, and PRNG state. Remaining frames eventually become EOF. | Keep bounded cursors. A zero read ends consumption; the previous block is not fresh audio. |
 | Presentation clock | [`VirtualClock`](../crates/earph-harness/src/virtual_output.rs) moves from an unset rate to one fixed running rate. | Keep `Option` and checked arithmetic. Derive time from total consumed frames. |
 | Virtual output | `VirtualOutput` owns format, epochs, capacity, cursor, and terminal failure. Writes advance only accepted frames. | Keep the failure boolean. Newer epochs invalidate old packets without reviving failed output. |
-| ALSA output | [`AlsaOutput`](../crates/earph-alsa/src/output.rs) owns `Prepared -> Running -> Draining -> Stopped/Failed`, one handle, epochs, and accepted positions. | Start hardware drain once. Observe native completion without resetting end padding. Reject further writes while draining. Stop and close on fatal errors. |
+| ALSA output | [`AlsaOutput`](../crates/earph-alsa/src/output.rs) owns `Prepared -> Running -> Draining -> Stopped/Failed`, one handle, epochs, and accepted positions. | Start hardware drain once. Observe native completion without resetting end padding. Reject further writes while draining. Stop and close on fatal errors. An underrun instead keeps the handle, and a Sendspin source prepares it again. |
 | ALSA capability evidence | Discovery yields advertised hints; opening yields installed client parameters; approved exercises yield client estimates. | Keep plugin byte measurements separate from hardware proof. Never infer downstream transformations on system routes. |
 | Core Audio registration | [`SilentRegistration`](../crates/earph-coreaudio/src/native.rs) owns `Registered -> Closed/Failed`, one IOProc ID, and one callback context. | Never start the registration. Destroy its own ID before releasing context. Keep failed destruction terminal and retain context until process exit. |
 | Core Audio precision assessment | [`assess`](../crates/earph-coreaudio/src/contract.rs) compares an explicit UID and request against raw physical and virtual descriptors. | Keep observed settings separate from opening, ownership acquisition, and measurement. A format conflict changes no device state. |
@@ -70,6 +70,18 @@ The later T05 spike adds a native adapter with its own explicit lifecycle.
 | Build provenance | The [shared build helper](../build_support/provenance.rs) freezes separate Engine and harness input sets at compilation. Engine attaches its record before publishing its endpoint. | Keep compiled package facts separate from runtime executable identity, checkout observations and release evidence. A changed checkout does not relabel an older executable. |
 | Dependency qualification | [`inventory`](../crates/earph-harness/src/inventory.rs) records pinned packages/features/license hashes and unselected candidates. Comparison detects drift. | Keep snapshot/validation. Pinning does not mean an adapter is implemented or qualified. |
 | Requirement progress | [`requirements.json`](requirements.json) stores implementation and verification states. [`catalog`](../crates/earph-harness/src/catalog.rs) checks vocabulary and references. | Keep declarative progress. Catalog validation is not evidence that a requirement passed. |
+
+| Output identity | `Session` restores `output` without `output_id`. Consent or choosing the same output names it. | Keep the null identity until approval. Later playback paths read `output_id` only. |
+| Package change | The [installer](../crates/earph-harness/src/package/install.rs) journals `stage -> retain -> activate -> commit`, its undo, or `remove -> forget`. | Recovery deletes incomplete staged copies. It refuses changed live or retained files and names them. |
+| Worker admission | `Worker::admission` names why ordinary work waits: a closing source, waiting events, or a full queue. | Keep the `SOURCE_BUSY` code. Put the cause in the message. |
+| Takeover retirement | The worker keeps one close failure with the session that replaces the source. | Refuse only that session. A later session never inherits the failure. |
+| CLI unmute | `earph sendspin` holds a pending unmute until the Engine accepts it or the user keeps the mute. | Report a refusal that lasts two seconds, once. JSON adds `muted_reason`. |
+| CLI stream end | The JSON stream ends with `failed` or `ended`. An interrupt uses exit code 130. | `ended` carries the recorded `last_end`, or `engine_stopped`. |
+| Room player | The [supervisor](../appliance/playback.go) publishes `idle`, `connecting`, `pairing`, `connected`, `retrying`, or `error`. | Log each change. Wait for an output that disappears. Stop on a fault of a listed output. |
+| Room helper | `helperState` is absent, starting, or ready. | Keep volume and mute until the helper is ready, then apply them in order. An outside control during setup stops the helper. |
+| Room intent | `settings.Wanted` is separate from the player phase. | A failed save can leave `wanted` true with an `idle` player. A restart then follows the saved settings. |
+| Room sound | `soundStatus` is empty, `saved`, `active`, `bypassed`, or `failed`. | Return to `saved` when the stream ends. Clients read `sound_state`, not the message. |
+| Room page reads | [`room.js`](../appliance/web/room.js) owns one read and marks it outdated when newer state is needed. | Read again before rendering. Count volume gestures, so one result never ends a later drag. |
 
 CLI JSON and process exit codes project these outcomes.
 They are not another owner of transport, rendering, or qualification state.
@@ -211,7 +223,7 @@ The [final review receipts](evidence/dsp/final-review-verification-20261118.json
 The overlapping eleven-test SDK recheck also passes.
 Earlier [review receipts](evidence/dsp/review-verification-20261118.json) retain their original source binding.
 The [earlier graph receipts](evidence/dsp/verification-20261118.json) remain bound to their original source snapshot.
-Profile imports, profile application, network roles, FFI clients, and GUIs remain unimplemented or unqualified.
+Later work added profile workflows, network roles, FFI clients, and GUIs. Their own documents state what is qualified.
 This task does not qualify power-loss durability beyond completed writes and atomic JSON publication.
 Their proposed lifecycles remain in [the product specification](SPEC.md).
 
@@ -243,7 +255,7 @@ Local drafts grant no output authority.
 | Lifecycle | Owner and progression | Recovery rule |
 | --- | --- | --- |
 | Captured action | Controller: draft, waiting, fresh preflight, sent, Accepted, terminal or uncertain. | Refuse stale context; preserve exact bytes and request identity. |
-| Ordinary delivery | One bounded dispatcher lane carries foreground requests, observations and exact reconciliation. | Preserve unsent captures in the existing waiting slot. Defer reconciliation without changing the original request. |
+| Ordinary delivery | One bounded dispatcher lane carries foreground requests, observations and exact reconciliation. | Preserve unsent captures in the existing waiting slot. If a background read cannot confirm the state, drop the capture and name the action that was not sent. Defer reconciliation without changing the original request. |
 | Emergency action | Two bounded safety admissions let Mute and Stop preempt unsent ordinary intent. | Preserve sent receipts and actual owner settlement. Never depend on the worker waking between admissions. |
 | Muted transport | Accepted Start, Resume, or playing-intent Seek may outlive foreground occupancy. | Keep polling the pinned exact request without claiming playback. |
 | Observation | Adopt a complete fenced snapshot before retiring its successful internal receipt. | Retain latest observation and provenance; keep failures and uncertainty visible. |
@@ -387,7 +399,7 @@ A replacement keeps its live graph authority while the outgoing source retires.
 Graph execution waits for that source's exact retirement acknowledgement.
 Stop, revocation, and expiry still invalidate waiting authority.
 Joint controller tests remain a separate qualification gate.
-Production renderer startup remains disabled.
+The `--renderer-listen` owner option starts the renderer. It is off by default.
 
 ## Sendspin session and pairing writes
 
@@ -401,12 +413,12 @@ The session's first-send clock remains with that reducer.
 Bounded queues and generation checks reject stale work without duplicating the reducer's state in adapters.
 Cancellation stops new work; acknowledged durable writes still require their actual completion.
 See [Sendspin sessions](sendspin-session.md) for the verified library contract and its recovery limits.
-Production credentials, player roles, clocks, and playback remain unfinished.
+The [Sendspin runtime](sendspin-runtime.md) connects this session to credentials, player roles, clocks, and playback.
 Protocol admission grants no source or output authority.
 
 ## Outbound Sendspin transport
 
-The [outbound driver](sendspin-runtime.md) owns one explicit roleless connection and one unsplit WebSocket.
+The [outbound driver](sendspin-runtime.md) owns one explicit connection and one unsplit WebSocket.
 Producer admission reserves aggregate credits before parsing; pending and dequeued work retain those credits until transfer.
 Consumer event leases hold their credits until release.
 Cancellation ends new work before closing the socket.
@@ -415,7 +427,7 @@ That drain cannot acknowledge the uncertain write or resend it through another c
 An acknowledged durable commit survives socket closure and remains owned until its exact completion.
 A retirement timeout retains the thread handle; a later retirement joins the same owner.
 Uncertain storage blocks replacement until explicit caller recovery.
-Application startup, OS storage, player roles, clock discipline, and output remain separate work.
+Startup, OS storage, player roles, clock discipline, and output have separate owners.
 
 ## Committed credential restoration
 
@@ -506,3 +518,13 @@ Mapping results retain the clock binding and mapping revision.
 Stale, retired, and invalid numeric states cannot supply a usable mapping.
 The [timing contract](sendspin-timing.md) separates numeric mapping from live transport and output authority.
 The [combined Linux receipt](evidence/sendspin/runtime-timing-native-linux-20261121.json) binds its integrated pipeline and boundary checks.
+
+## Known ambiguous states
+
+These states are real and remain open. Each needs a decision or a native check before a change.
+
+- A new `server/activate` can arrive before a queued player state is written. Playback then ends with `AUTH_DENIED` and no retry. A test requires that refusal.
+- A failed Core Audio queue disposal repeats its error. HTTP retirement then retries without a pause, and the owner cannot finish `earph quit`.
+- The desktop keeps a slow Engine child after its start deadline, and refuses later launches. The listener app has no control that attaches to it or stops it.
+- A failed check of the next track keeps its queue reservation. Removing that entry returns `SOURCE_BUSY`.
+- A Sendspin graph that fails during installation reports the closed source before the failed activation. The recovery gate stays clear, unlike local and HTTP failures.
