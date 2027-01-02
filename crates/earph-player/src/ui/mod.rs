@@ -91,7 +91,10 @@ impl PlayerView {
                         if let Some(engine) = &mut view.engine
                             && engine.observe(&mut view.player)
                         {
-                            if let Some(error) = &view.input_error {
+                            // A lost engine outranks an earlier click.
+                            if let Some(error) = &view.input_error
+                                && !engine.lost()
+                            {
                                 view.player.engine_status = Some(error.clone());
                             }
                             cx.notify();

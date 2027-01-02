@@ -258,10 +258,11 @@ fn display(
                     let area = bounds.get();
                     if area.size.width > px(0.)
                         && let Some(engine) = &view.engine
-                        && let Err(error) =
-                            engine.seek((event.position().x - area.origin.x) / area.size.width)
                     {
-                        view.show_error(error);
+                        match engine.seek((event.position().x - area.origin.x) / area.size.width) {
+                            Ok(()) => view.input_error = None,
+                            Err(error) => view.show_error(error),
+                        }
                         cx.notify();
                     }
                 }))

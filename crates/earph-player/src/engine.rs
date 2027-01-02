@@ -246,6 +246,11 @@ impl Engine {
         true
     }
 
+    /// True while the controller process gives no state.
+    pub fn lost(&self) -> bool {
+        self.snapshot["bridge_error"].is_string()
+    }
+
     pub fn shutdown(&mut self) {
         self.actions.take();
         let _ = self.finished.recv_timeout(Duration::from_secs(5));
