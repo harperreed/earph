@@ -1049,3 +1049,53 @@ fn rollback_recovery_checks_the_whole_retained_source_before_dismissing_the_jour
         fs::read(second.join("bin/earph-engine")).unwrap()
     );
 }
+
+/// A full disk or a killed process leaves the copy it was writing incomplete.
+#[test]
+fn recovery_discards_an_incomplete_stage_copy() {
+    for upgrade in [false, true] {
+        let root = support::TestDir::new();
+        let home = fs::canonicalize(&root.0).unwrap();
+        let prefix = prefix(&home);
+        let first = package(&home, &prefix, "v1", None);
+        let second = package(&home, &prefix, "v2", None);
+        if upgrade {
+            run(Action::Install(&first), &prefix, &PLAIN).unwrap();
+        }
+        let installed = tree(&prefix);
+        let action = || {
+            if upgrade {
+                Action::Upgrade(&second)
+            } else {
+                Action::Install(&second)
+            }
+        };
+        let mut staged = Vec::new();
+        let interrupted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            install::run(action(), &prefix, &PLAIN, &mut |step| {
+                if let Some(path) = step
+                    .strip_prefix("stage ")
+                    .filter(|path| *path != "package.json")
+                {
+                    assert!(
+                        staged.len() < 2,
+                        "test interruption during the stage copies"
+                    );
+                    staged.push(path.to_owned());
+                }
+            })
+            .unwrap();
+        }));
+        assert!(interrupted.is_err());
+        let partial = prefix.join(".earph-install/stage").join(&staged[1]);
+        fs::File::options()
+            .write(true)
+            .open(&partial)
+            .unwrap()
+            .set_len(1)
+            .unwrap();
+        run(Action::Recover, &prefix, &PLAIN).unwrap();
+        assert_eq!(tree(&prefix), installed, "upgrade={upgrade}");
+        run(action(), &prefix, &PLAIN).unwrap();
+    }
+}

@@ -62,6 +62,8 @@ impl Session<'_> {
             problems.insert(self.prefix.join(name));
         }
         let retained_source = journal.action == "rollback";
+        // Recovery only deletes these copies, and an interrupted copy leaves one incomplete.
+        let disposable_stage = !retained_source && matches!(phase, "stage" | "discard");
         if (matches!(phase, "activate" | "commit" | "retain") || retained_source) && next.is_none()
         {
             problems.insert(stage.as_ref().unwrap().join(MANIFEST));
@@ -73,7 +75,10 @@ impl Session<'_> {
                 let staged = stage.join(&entry.path);
                 let staged_exists = exists(&staged);
                 let live = self.prefix.join(&entry.path);
-                if staged_exists && verify_entry(stage, entry, &next.manifest.target).is_err() {
+                if staged_exists
+                    && !disposable_stage
+                    && verify_entry(stage, entry, &next.manifest.target).is_err()
+                {
                     problems.insert(staged.clone());
                 }
                 match phase {

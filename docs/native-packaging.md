@@ -265,7 +265,9 @@ While a journal exists, every command except `package-recover` refuses and names
 | `commit` | Finish the change: record directories and `current.json`. Close the journal. |
 | `remove`, `forget` | Finish the uninstall. |
 
-Recovery can resume a phase when its files match a recognized interruption point. A partial file copy can require manual reconciliation.
+Recovery can resume a phase when its files match a recognized interruption point.
+In the `stage` and `discard` phases, recovery deletes staged copies without checking their contents. An interrupted copy can leave one incomplete.
+A rollback stages a retained version, so recovery still checks those files.
 Recovery first checks the journal, recorded package directories, and the expected file locations for the interrupted phase.
 If package bytes changed or ownership records disagree, it reports the affected paths and leaves the installation untouched.
 This also applies to edits made before the interrupted upgrade and to an unreadable journal.
