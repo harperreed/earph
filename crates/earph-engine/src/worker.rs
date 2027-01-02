@@ -47,7 +47,7 @@ mod sendspin;
 pub(crate) use sendspin::SendspinProgress;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "worker/sendspin_tests.rs"]
-mod sendspin_tests;
+pub(crate) mod sendspin_tests;
 use local_progress::{LocalProgress, PcmProgress, ProcessingProgress};
 use network::{HttpSource, NetworkPreparation, Reader};
 use std::{

@@ -231,7 +231,7 @@ pub(super) fn wait(what: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
-pub(super) fn player_connection() -> (TcpListener, MonotonicDomain, SendspinWorker, SendspinHandle)
+pub(crate) fn player_connection() -> (TcpListener, MonotonicDomain, SendspinWorker, SendspinHandle)
 {
     let listener = TcpListener::bind((interface(), 0)).unwrap();
     let address = listener.local_addr().unwrap();

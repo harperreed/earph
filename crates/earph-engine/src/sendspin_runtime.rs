@@ -21,8 +21,8 @@ use earph_core::{
     session::Session,
 };
 use earph_network::sendspin::{
-    ClockConfiguration, DriverError, DriverLimits, Farewell, MonotonicDomain, Operation,
-    SendspinConnectPermit, SendspinObserver, SendspinWorker, roleless_session_limits,
+    ClockConfiguration, DriverError, DriverLimits, Farewell, MonotonicDomain, Observation,
+    Operation, SendspinConnectPermit, SendspinObserver, SendspinWorker, roleless_session_limits,
 };
 use earph_sendspin::{
     controller::{ControllerCommand, RepeatMode},
@@ -142,9 +142,14 @@ fn connection_end(
         _ => return None,
     })
 }
-/// Reads the terminal reason of a connection and its name for the source observation.
-fn observed_end(observer: &SendspinObserver) -> (Option<DriverError>, Option<Ended>) {
-    let observed = observer.observation();
+/// Reads Network once. Each read takes the lock that the playback worker polls without waiting.
+fn observe(observer: &SendspinObserver) -> Observation {
+    #[cfg(test)]
+    tests::NETWORK_READS.with(|reads| reads.set(reads.get() + 1));
+    observer.observation()
+}
+/// Returns the terminal reason of an observed connection and its name for the source observation.
+fn observed_end(observed: &Observation) -> (Option<DriverError>, Option<Ended>) {
     let ended = observed.terminal.and_then(|terminal| {
         connection_end(terminal, observed.close_code, observed.upgrade_status)
     });
@@ -400,6 +405,8 @@ impl SendspinRuntime {
             return false;
         }
         let now = Instant::now();
+        // An event can follow the poll's own read, so it takes a fresh one.
+        let network = connection.observe();
         // The latest end of a session that closes. A healed end goes into the reconnect facts.
         let mut closed = None;
         match event.observation.phase {
@@ -412,10 +419,7 @@ impl SendspinRuntime {
                 let changed_filter = event.observation.last_end
                     == Some(SendspinConnectionEnd::FilterFormatChanged)
                     && event.error == Some(ErrorCode::FormatUnsupported);
-                let (terminal, mut ended) = match &connection.stage {
-                    Stage::Running { observer, .. } => observed_end(observer),
-                    _ => (None, None),
-                };
+                let (terminal, mut ended) = network.as_ref().map_or((None, None), observed_end);
                 let mut rejoin_filter = false;
                 if changed_filter
                     && matches!(connection.stage, Stage::Running { .. })
@@ -460,7 +464,7 @@ impl SendspinRuntime {
         event.observation = stamped(self.reconnect.as_ref(), event.observation);
         // The worker's source knows no controller state. A closed or lost connection takes nothing.
         if event.observation.phase != SendspinTransportPhase::Closed {
-            event.observation.upstream = connection.upstream();
+            event.observation.upstream = connection.upstream(network.as_ref());
         }
         if let Some(ended) = closed {
             // No earlier end stands in for this one.
@@ -520,16 +524,17 @@ impl SendspinRuntime {
             return;
         };
         let fence = connection.fence;
-        let display = match &connection.stage {
-            Stage::Running { observer, .. } if wanted == Some(fence) && !connection.lost => {
-                observer.observation().display
-            }
-            _ => Default::default(),
-        };
-        session.observe_sendspin_display(fence, display.track, display.cover);
-        if wanted == Some(fence) && !connection.lost {
+        let current = wanted == Some(fence) && !connection.lost;
+        if current {
             connection.forward(session);
-            let upstream = connection.upstream();
+        }
+        // One read after the forward serves the display, the offer, and the end. They describe one moment.
+        let network = current.then(|| connection.observe()).flatten();
+        let upstream = connection.upstream(network.as_ref());
+        let (terminal, ended) = network.as_ref().map_or((None, None), observed_end);
+        let display = network.map(|seen| seen.display).unwrap_or_default();
+        session.observe_sendspin_display(fence, display.track, display.cover);
+        if current {
             let mut orphan_heals = false;
             let mut orphan_ended = None;
             let mut failure_stage = None;
@@ -551,9 +556,8 @@ impl SendspinRuntime {
                             .map(Some),
                     }
                 }
-                Stage::Running { observer, orphaned } => {
+                Stage::Running { orphaned, .. } => {
                     let observed = connection.shared.sample();
-                    let (terminal, ended) = observed_end(observer);
                     // Network can finish before or after the worker reports its successful filter stop.
                     // Route both outcomes together before the orphan deadline can classify the cancellation.
                     if terminal.is_some()
@@ -767,12 +771,18 @@ impl Connection {
             *count = count.saturating_add(1);
         }
     }
-    /// Reads what the server of this connection takes upstream now. Only a running connection takes anything.
-    fn upstream(&self) -> SendspinUpstream {
-        let Stage::Running { observer, .. } = &self.stage else {
+    /// Reads Network once. Only a running connection has anything to read.
+    fn observe(&self) -> Option<Observation> {
+        match &self.stage {
+            Stage::Running { observer, .. } => Some(observe(observer)),
+            _ => None,
+        }
+    }
+    /// Names what the server of this connection takes upstream. Only a running connection takes anything.
+    fn upstream(&self, observed: Option<&Observation>) -> SendspinUpstream {
+        let Some(observed) = observed else {
             return SendspinUpstream::default();
         };
-        let observed = observer.observation();
         // Network drops a command whose offer or role went away before the socket took it.
         let dropped = observed.controller_dropped;
         let mut upstream = SendspinUpstream {
@@ -781,7 +791,7 @@ impl Connection {
             malformed_offers: observed.controller_malformed,
             ..SendspinUpstream::default()
         };
-        if let Some(offer) = observed.controller.filter(|_| !self.lost) {
+        if let Some(offer) = observed.controller.as_ref().filter(|_| !self.lost) {
             upstream.seek_max_ms = offer.seek_max_ms();
             upstream.shuffle = offer.shuffle;
             upstream.repeat = offer.repeat.map(|mode| match mode {
@@ -940,6 +950,11 @@ pub(crate) mod tests {
         session::TransportState,
     };
     use serde_json::json;
+    use std::cell::Cell;
+
+    thread_local! {
+        pub(super) static NETWORK_READS: Cell<usize> = const { Cell::new(0) };
+    }
 
     fn submit(session: &mut Session, id: &str, target: Option<&str>, payload: serde_json::Value) {
         let bytes = serde_json::to_vec(&json!({
@@ -1339,6 +1354,52 @@ pub(crate) mod tests {
             stamped(None, observed(SendspinTransportPhase::Preparing)),
             observed(SendspinTransportPhase::Preparing)
         );
+    }
+    /// Display, upstream offer, and end of one poll must describe the same moment of the connection.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_running_poll_reads_network_once_until_the_connection_ends() {
+        let (mut session, mut runtime) = fixture();
+        start(&mut session, "player");
+        loading(&session, &mut runtime);
+        let (listener, _domain, network, handle) =
+            crate::worker::sendspin_tests::player_connection();
+        let connection = runtime.connection.as_mut().unwrap();
+        connection.network = network;
+        connection.stage = Stage::Running {
+            observer: handle.observer(),
+            orphaned: None,
+        };
+        let mut worker = Worker::spawn();
+        let mut poll = |session: &mut Session, runtime: &mut SendspinRuntime| {
+            let now = session.snapshot().monotonic_ns + 1;
+            NETWORK_READS.set(0);
+            runtime.poll(session, &mut worker, now);
+            NETWORK_READS.get()
+        };
+        assert_eq!(poll(&mut session, &mut runtime), 1);
+        // The next poll reads the connection afresh and sees its end.
+        drop(listener);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while handle.observer().observation().terminal.is_none() {
+            assert!(Instant::now() < deadline, "the connection never ended");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(poll(&mut session, &mut runtime), 1);
+        assert!(matches!(
+            runtime.connection.as_ref().unwrap().stage,
+            Stage::Running {
+                orphaned: Some(_),
+                ..
+            }
+        ));
+        submit(
+            &mut session,
+            "stop",
+            Some("player"),
+            json!({"method":"sessions.stop"}),
+        );
+        settle(&mut session, &mut runtime, &mut worker);
     }
     /// Gives the session the facts of a lost server: one restored connection, then two failed attempts.
     fn lost_server(session: &Session, runtime: &mut SendspinRuntime) {
