@@ -37,7 +37,7 @@ type room struct {
 	mu                      sync.RWMutex
 	config                  settings
 	listening               ListeningObservation
-	gainChanges             uint64
+	listeningRevision       uint64 // Changes when a command outdates every read still in flight.
 	soundMessage, attempted string
 }
 
@@ -234,6 +234,7 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 			reject(w, 400, err.Error())
 			return
 		}
+		r.forgetPlayer()
 		if retrying && !r.connectionSavePending {
 			break
 		}
@@ -241,16 +242,14 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 		r.connectionSavePending = true
 		if err = r.save(cfg); err != nil && !retrying {
 			r.player.Stop()
+			r.forgetPlayer()
 		}
 	case "leave":
 		cfg.Wanted = false
 		r.connectionSavePending = true
 		if err = r.save(cfg); err == nil {
 			r.player.Stop()
-			r.mu.Lock()
-			r.listening = ListeningObservation{}
-			r.attempted = ""
-			r.mu.Unlock()
+			r.forgetPlayer()
 		}
 	case "volume":
 		var body struct {
@@ -339,11 +338,21 @@ func (r *room) mutate(w http.ResponseWriter, req *http.Request) {
 	reply(w, 200, true)
 }
 
+// forgetPlayer drops everything known about a player. Call it once that player has stopped or been replaced,
+// so that no read which could still have heard it is published.
+func (r *room) forgetPlayer() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.listening = ListeningObservation{}
+	r.attempted, r.soundMessage = "", ""
+	r.listeningRevision++
+}
+
 func (r *room) saveGain(cfg settings, applied func(*ListeningObservation)) error {
 	if cfg.Wanted {
 		r.mu.Lock()
 		applied(&r.listening)
-		r.gainChanges++
+		r.listeningRevision++
 		r.mu.Unlock()
 	}
 	err := r.save(cfg)
@@ -391,37 +400,41 @@ func (r *room) observe(ctx context.Context) {
 			return
 		case <-ticker.C:
 		}
-		r.mu.RLock()
-		wanted, gainChanges := r.config.Wanted, r.gainChanges
-		r.mu.RUnlock()
-		if !wanted {
-			continue
-		}
-		poll, cancel := context.WithTimeout(ctx, 3*time.Second)
-		obs, err := ReadListening(poll, r.runtime)
-		cancel()
-		if err != nil {
-			obs = ListeningObservation{}
-		}
-		if !r.commands.TryLock() {
-			continue
-		}
-		cfg := r.snapshot()
-		if cfg.Wanted {
-			r.mu.Lock()
-			// A command may have completed while this observation was in flight.
-			if gainChanges != r.gainChanges {
-				obs.VolumeDB, obs.ListenerMuted = r.listening.VolumeDB, r.listening.ListenerMuted
-			}
-			r.listening = obs
-			if obs.StreamID == "" {
-				r.attempted = ""
-			}
-			r.mu.Unlock()
-			apply, stop := context.WithTimeout(ctx, 8*time.Second)
-			r.apply(apply, cfg)
-			stop()
-		}
-		r.commands.Unlock()
+		r.refresh(ctx)
 	}
+}
+
+// refresh reads the running player once and publishes what it heard.
+func (r *room) refresh(ctx context.Context) {
+	r.mu.RLock()
+	wanted, revision := r.config.Wanted, r.listeningRevision
+	r.mu.RUnlock()
+	if !wanted {
+		return
+	}
+	poll, cancel := context.WithTimeout(ctx, 3*time.Second)
+	obs, err := ReadListening(poll, r.runtime)
+	cancel()
+	if err != nil {
+		obs = ListeningObservation{}
+	}
+	if !r.commands.TryLock() {
+		return
+	}
+	defer r.commands.Unlock()
+	cfg := r.snapshot()
+	r.mu.Lock()
+	// A command may have completed during the read. The next read sees its result.
+	if !cfg.Wanted || revision != r.listeningRevision {
+		r.mu.Unlock()
+		return
+	}
+	r.listening = obs
+	if obs.StreamID == "" {
+		r.attempted = ""
+	}
+	r.mu.Unlock()
+	apply, stop := context.WithTimeout(ctx, 8*time.Second)
+	defer stop()
+	r.apply(apply, cfg)
 }
