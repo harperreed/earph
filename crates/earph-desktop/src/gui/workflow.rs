@@ -3078,9 +3078,11 @@ impl GuiController {
                 if play_preflight {
                     self.cancel_local_play();
                 }
+                let dropped = self.waiting_edit.is_some();
                 self.cancel_waiting_after_observation_error(background_observation);
+                let dropped = dropped && self.waiting_edit.is_none();
                 let detail = owner_error_message(reply.as_ref());
-                self.error = Some(match (&command, detail) {
+                let failure = match (&command, detail) {
                     (Command::VolumeSetGuarded { .. }, Some(detail)) => {
                         format!("Volume {presentation:?}: {detail}")
                     }
@@ -3097,7 +3099,11 @@ impl GuiController {
                     }
                     (_, Some(detail)) => detail.to_owned(),
                     _ => format!("Request {presentation:?}; inspect its retained receipt"),
-                });
+                };
+                // A person needs to know about the action that was dropped more than about the read behind it.
+                if !(background_observation && dropped) {
+                    self.error = Some(failure);
+                }
                 if presentation == Presentation::Uncertain {
                     self.disconnected();
                 }

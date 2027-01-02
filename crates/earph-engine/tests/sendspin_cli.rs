@@ -1099,6 +1099,21 @@ mod linux {
             peer.serve_until("the refusal persists", || {
                 started.elapsed() > Duration::from_secs(4)
             });
+            if json {
+                // A healed connection keeps its earlier end, which must not explain the later stop.
+                peer.close();
+                bench.wait("the lost server shows as reconnecting", reconnecting);
+                bench.await_connection(&mut player);
+                peer = peer::PlayerPeer::accept(&bench.listener);
+                peer.activate_player();
+                bench.serve(&mut peer, "the player returns", |state| {
+                    state["sendspin_playback"]["phase"] == "awaiting_stream"
+                });
+                assert_eq!(
+                    bench.state()["sendspin_playback"]["last_end"],
+                    "peer_closed"
+                );
+            }
             let stop = bench.earph(&["stop"]).finish();
             assert_eq!(stop.status.code(), Some(0), "{}", text(&stop.stderr));
             let output = player.finish();
@@ -1118,6 +1133,8 @@ mod linux {
                     .find(|record| !record["muted_reason"].is_null())
                     .unwrap();
                 assert!(blocked["phase"].is_string(), "{blocked}");
+                let last: Value = serde_json::from_str(stdout.lines().last().unwrap()).unwrap();
+                assert_eq!(last, json!({"phase":"ended","end":null}));
             }
         }
         bench.no_engine_remains();

@@ -153,6 +153,7 @@ fn stream(
         }
     };
     let (mut line, mut shown) = (String::new(), None);
+    let mut earlier_end = Value::Null;
     // `--listener-mute` leaves the mute with the Engine.
     let mut unmute = arguments
         .listener_keep_muted
@@ -199,6 +200,7 @@ fn stream(
             }
         };
         if state["session_id"] == session {
+            earlier_end = state["sendspin_playback"]["last_end"].clone();
             // The session starts muted. The Engine allows the unmute once the server knows this player.
             let prepared = matches!(state["transport"].as_str(), Some("buffering" | "playing"));
             if prepared && let Some(pending) = &mut unmute {
@@ -255,10 +257,10 @@ fn stream(
                 return Err(failure(&code, &state["sendspin_playback"]));
             }
             if arguments.json {
-                println!(
-                    "{}",
-                    json!({"phase":"ended","end":state["sendspin_playback"]["last_end"]})
-                );
+                // The Engine keeps the end of an earlier connection, which does not explain this one.
+                let end = Some(&state["sendspin_playback"]["last_end"])
+                    .filter(|end| **end != earlier_end);
+                println!("{}", json!({"phase":"ended","end":end}));
             } else {
                 println!(
                     "result   ended: another command stopped the stream, or the server closed the connection before it knew this player"
